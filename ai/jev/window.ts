@@ -54,4 +54,9 @@ export class RequestWindow {
     this.#times.push(now);
     return true;
   }
+
+  /** Gives back the slot of the latest `take` whose request never went out. */
+  refund(): void {
+    this.#times.pop();
+  }
 }

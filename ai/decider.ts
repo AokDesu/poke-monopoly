@@ -338,6 +338,10 @@ export const createOrchestratorDecider = ({
   let jev: JevClient | undefined;
 
   const orchestratorFor = (gameId: string): Orchestrator => {
+    // A quota nothing was counted against is not in the book; if another route has since kept the
+    // game's quota (a chat reply, a gate check), this orchestrator would refuse every turn.
+    const cached = games.get(gameId);
+    if (cached && !cached.quota.kept && quotas.has(gameId)) games.delete(gameId);
     return touch(
       games,
       gameId,

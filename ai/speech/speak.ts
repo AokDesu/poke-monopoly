@@ -44,7 +44,7 @@ import {
 
 const content = toEngineContent(CONTENT);
 
-/** How many games keep speech limits at once; a game past this is never given a fresh count. */
+/** How many games keep speech limits at once; a game past this is never given a fresh count. One joins only when a call goes out. */
 export const MAX_SPEECH_GAMES = 1_000;
 
 /** The request names something the server cannot speak about; the route answers 400. */
@@ -125,21 +125,32 @@ export const createSpeaker = ({
   window,
   log = (message) => console.info(message),
 }: SpeakerOptions): Speaker => {
+  /** Games that have made a Haiku call; kept for as long as the server runs. */
   const quotas = new Map<string, SpeechQuota>();
+  /** Games not yet kept whose first request is in flight, so a second request for the ID waits behind it. */
+  const pending = new Map<string, SpeechQuota>();
   const rejected: Partial<Record<Rejection, number>> = {};
 
-  const limitReason = (gameId: string): SpeakFallbackReason | undefined => {
-    let quota = quotas.get(gameId);
+  /**
+   * The game's quota, or the reason it may not call now. Looking never adds a game: one joins
+   * `quotas` only when its call goes out, after the window and the gate have passed (spec §9, #64).
+   */
+  const limitFor = (
+    gameId: string,
+  ): { quota: SpeechQuota; reason?: undefined } | { reason: SpeakFallbackReason } => {
+    const quota = quotas.get(gameId) ?? pending.get(gameId);
     if (!quota) {
-      if (quotas.size >= MAX_SPEECH_GAMES) return 'game_limit';
-      quotas.set(gameId, (quota = new SpeechQuota()));
+      if (quotas.size + pending.size >= MAX_SPEECH_GAMES) return { reason: 'game_limit' };
+      return { quota: new SpeechQuota() };
     }
-    if (quota.inFlight) return 'in_flight';
-    if (quota.calls >= config.haikuMaxCallsPerGame) return 'call_limit';
+    if (quota.inFlight) return { reason: 'in_flight' };
+    if (quota.calls >= config.haikuMaxCallsPerGame) return { reason: 'call_limit' };
     // The call is counted by what it reports afterwards, so reserve the estimate for it now.
     const reserve = config.estimatedHaikuInputTokensPerRequest;
-    if (quota.inputTokens + reserve > config.haikuMaxInputTokensPerGame) return 'token_limit';
-    return undefined;
+    if (quota.inputTokens + reserve > config.haikuMaxInputTokensPerGame) {
+      return { reason: 'token_limit' };
+    }
+    return { quota };
   };
 
   const noteRejection = (reason: Rejection) => {
@@ -163,17 +174,25 @@ export const createSpeaker = ({
     const { gameId, turnKey, prompt, before } = args;
     const status = speechStatus(usage, env);
     if (!status.enabled) return { ok: false, reason: status.reason! };
-    const limit = limitReason(gameId);
-    if (limit) return { ok: false, reason: limit };
-    const quota = quotas.get(gameId)!;
+    const limit = limitFor(gameId);
+    if (limit.reason) return { ok: false, reason: limit.reason };
+    const { quota } = limit;
 
     const haikuRequest: HaikuRequest = { gameId, turnKey, system: SPEECH_INSTRUCTION, prompt };
     quota.inFlight = true;
+    if (!quotas.has(gameId)) pending.set(gameId, quota);
     let call: Promise<HaikuResult> | undefined;
+    let tookWindow = false;
     try {
+      // Haiku's availability is settled before `before` runs (it may be a paid Jev check), and a
+      // line the check then stops gives the slot back.
+      if (window) {
+        if (!window.take()) return { ok: false, reason: 'rate_limited' };
+        tookWindow = true;
+      }
       const stop = await before?.();
       if (stop) return { ok: false, reason: stop };
-      if (window && !window.take()) return { ok: false, reason: 'rate_limited' };
+      quotas.set(gameId, quota);
       // Counted when it settles, even after the deadline: a late answer's tokens were spent.
       call = (async () => client.write(haikuRequest))()
         .catch((): HaikuFailure => ({ ok: false, fallbackReason: 'network' }))
@@ -188,8 +207,12 @@ export const createSpeaker = ({
           quota.inFlight = false;
         });
     } finally {
+      pending.delete(gameId);
       // The call frees the slot itself once it settles; a call never made frees it here.
-      if (!call) quota.inFlight = false;
+      if (!call) {
+        quota.inFlight = false;
+        if (tookWindow) window?.refund();
+      }
     }
     const { promise: expired, resolve: expire } = Promise.withResolvers<'expired'>();
     const timer = setTimeout(() => expire('expired'), deadlineMs);
@@ -332,7 +355,8 @@ export const createSpeaker = ({
           before: async () => {
             const verdict = await gate.check({
               gameId,
-              turnKey: `${turnKey}:gate`,
+              // The listener's AI turn, the key a decision and a chat reply of that seat count under (§9).
+              turnKey: `${observation.public.globalTurnNo}:${seatIndex}`,
               from: brief.reply_to!.name,
               to: brief.speaker.name,
               text: quote.text,
