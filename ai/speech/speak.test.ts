@@ -15,7 +15,7 @@ import { SPEND_CONFIG, SpendLedger, type UsageLine, type UsageRecorder } from '.
 import { LINES } from '../lines.ts';
 import { CONTENT } from '../questions/content.ts';
 import { SPEECH_INSTRUCTION } from './index.ts';
-import { MAX_SPEECH_GAMES } from './speak.ts';
+import { MAX_SPEECH_GAMES, SPEECH_GAME_IDLE_MS } from './speak.ts';
 
 const KEY = 'placeholder-haiku-key-not-real-4c81e2';
 const ON = { HAIKU_ENABLED: 'true', ANTHROPIC_API_KEY: KEY };
@@ -345,19 +345,40 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
     expect((await next).json.source).toBe('haiku');
   });
 
-  test('past the games the server keeps live, a new game is not locked out and an old one is not reset (#64)', async () => {
-    const { speak, client } = setup();
+  test('past the games the server keeps live, an idle game is retired, never reset, and a game in play never is (#64)', async () => {
+    let now = 0;
+    const { speak, client } = setup(undefined, { speech: { now: () => now } });
     for (let n = 0; n < MAX_SPEECH_GAMES; n++) await speak(request({ gameId: `g-${n}` }));
-    // A new game takes the place of the least recently used one, which is retired.
+    // Every kept game was used a moment ago: a new game is refused rather than retiring one.
+    const early = await speak(request({ gameId: 'one-too-many' }));
+    expect(early.json).toMatchObject({ source: 'bank', fallbackReason: 'game_limit' });
+    expect(client.requests).toHaveLength(MAX_SPEECH_GAMES);
+    // The player's game, used every few minutes, stays; the others go idle.
+    now = SPEECH_GAME_IDLE_MS - 1;
+    expect((await speak(request({ gameId: 'g-1', turnKey: '0:2' }))).json.source).toBe('haiku');
+    now = SPEECH_GAME_IDLE_MS + 1;
+    // A new game takes the place of the least recently used idle game (g-0), which is retired.
     const fresh = await speak(request({ gameId: 'one-too-many' }));
     expect(fresh.json.source).toBe('haiku');
-    expect(client.requests).toHaveLength(MAX_SPEECH_GAMES + 1);
     // The retired game is remembered as spent: never a fresh count, so no call goes out.
     const old = await speak(request({ gameId: 'g-0', turnKey: '0:9' }));
     expect(old.json).toMatchObject({ source: 'bank', fallbackReason: 'call_limit' });
-    expect(client.requests).toHaveLength(MAX_SPEECH_GAMES + 1);
-    // A game still live keeps speaking, and a read keeps it from being the next one dropped.
+    // g-1 was used inside the idle time, so it is still live and keeps speaking.
     expect((await speak(request({ gameId: 'g-1', turnKey: '0:9' }))).json.source).toBe('haiku');
+    expect(client.requests).toHaveLength(MAX_SPEECH_GAMES + 3);
+  });
+
+  test('a flood of fresh game IDs cannot retire a game in play', async () => {
+    let now = 0;
+    const { speak } = setup(undefined, { speech: { now: () => now } });
+    await speak(request({ gameId: 'player' }));
+    for (let n = 0; n < MAX_SPEECH_GAMES + 100; n++) {
+      now += 1_000; // 1,100 invented games over about 18 minutes
+      await speak(request({ gameId: `flood-${n}` }));
+    }
+    // The player's game was used 18 minutes ago at the latest: still live, so it still speaks.
+    now += 1_000;
+    expect((await speak(request({ gameId: 'player', turnKey: '0:2' }))).json.source).toBe('haiku');
   });
 
   test('at the Haiku or total cap every game gets the bank and no call is made', async () => {

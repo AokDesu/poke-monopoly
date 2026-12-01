@@ -16,6 +16,9 @@ export const SERVER_LIMITS = Object.freeze({
   apiRequestsPerWindow: 1_200,
 });
 
+/** Milliseconds on a clock that a wall-clock correction (NTP, a manual change) cannot move, so a window is never shortened or stretched. */
+export const monotonicNow = (): number => performance.now();
+
 /** At most `max` requests in any `windowMs`, counted when they are taken; a refusal counts nothing. */
 export class RequestWindow {
   readonly #times: number[] = [];
@@ -28,7 +31,7 @@ export class RequestWindow {
   constructor(
     max: number,
     windowMs: number = SERVER_LIMITS.windowMs,
-    now = Date.now,
+    now = monotonicNow,
     label = 'server',
   ) {
     this.#max = max;
@@ -55,5 +58,10 @@ export class RequestWindow {
     this.#refusing = false;
     this.#times.push(now);
     return true;
+  }
+
+  /** Gives back the slot of the latest `take` whose request never went out. */
+  refund(): void {
+    this.#times.pop();
   }
 }
