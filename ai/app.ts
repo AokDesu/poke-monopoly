@@ -32,7 +32,7 @@ import { createSdkJevClient, type JevClient } from './jev/client.ts';
 import { DecisionJournal } from './jev/decision-journal.ts';
 import { fileDecisionLog, type DecisionLog } from './jev/decision-log.ts';
 import { defaultUsageLedger, errorClass, type UsageRecorder } from './jev/spend.ts';
-import { RequestWindow, SERVER_LIMITS } from './jev/window.ts';
+import { RequestWindow, SERVER_LIMITS, monotonicNow } from './jev/window.ts';
 import { createHaikuClient } from './haiku/client.ts';
 import { speechStatus } from './haiku/status.ts';
 import { presentationHeaders } from './presentation.ts';
@@ -102,10 +102,20 @@ export const createApp = ({
   const quotas = limits?.quotas ?? new QuotaBook();
   const jevWindow =
     limits?.jevWindow ??
-    new RequestWindow(SERVER_LIMITS.jevRequestsPerWindow, SERVER_LIMITS.windowMs, Date.now, 'Jev');
+    new RequestWindow(
+      SERVER_LIMITS.jevRequestsPerWindow,
+      SERVER_LIMITS.windowMs,
+      monotonicNow,
+      'Jev',
+    );
   const haikuWindow =
     limits?.haikuWindow ??
-    new RequestWindow(SERVER_LIMITS.haikuCallsPerWindow, SERVER_LIMITS.windowMs, Date.now, 'Haiku');
+    new RequestWindow(
+      SERVER_LIMITS.haikuCallsPerWindow,
+      SERVER_LIMITS.windowMs,
+      monotonicNow,
+      'Haiku',
+    );
   const admission = new JevAdmission({ usage, quotas, window: jevWindow });
   chatReplier ??= createChatReplier({
     usage,

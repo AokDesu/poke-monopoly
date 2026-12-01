@@ -14,6 +14,9 @@ export const SERVER_LIMITS = Object.freeze({
   haikuCallsPerWindow: 60,
 });
 
+/** Milliseconds on a clock that a wall-clock correction (NTP, a manual change) cannot move, so a window is never shortened or stretched. */
+export const monotonicNow = (): number => performance.now();
+
 /** At most `max` requests in any `windowMs`, counted when they are taken; a refusal counts nothing. */
 export class RequestWindow {
   readonly #times: number[] = [];
@@ -26,7 +29,7 @@ export class RequestWindow {
   constructor(
     max: number,
     windowMs: number = SERVER_LIMITS.windowMs,
-    now = Date.now,
+    now = monotonicNow,
     label = 'server',
   ) {
     this.#max = max;
