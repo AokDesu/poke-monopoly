@@ -5,6 +5,7 @@ import {
   gameIdSchema,
   instanceIdSchema,
   legalActionSchema,
+  MAX_SELL_UIDS,
   observationSchema,
   turnKeySchema,
 } from './schema.ts';
@@ -332,7 +333,7 @@ const outcomeBase = {
 export const decisionOutcomeSchema = z
   .union([
     z.strictObject({ choice: actionIdSchema, ...outcomeBase }),
-    z.strictObject({ sellUids: z.array(instanceIdSchema).max(255), ...outcomeBase }),
+    z.strictObject({ sellUids: z.array(instanceIdSchema).max(MAX_SELL_UIDS), ...outcomeBase }),
   ])
   .refine((outcome) => (outcome.source === 'fallback') === (outcome.fallbackReason !== undefined), {
     message: 'A fallback names its reason; a Jev answer has none',

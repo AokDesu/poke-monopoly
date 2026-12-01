@@ -33,6 +33,7 @@ import {
   type UsageLine,
   type UsageRecorder,
 } from './jev/spend.ts';
+import { MAX_SELL_CHOICE_CHARS } from '../engine/contract/schema.ts';
 import { DecisionJournal } from './jev/decision-journal.ts';
 import { isStrategyQuestionAction } from './questions/strategy.ts';
 
@@ -495,6 +496,29 @@ describe('finding 5: a damaged usage log never undercounts spend (spec §9)', ()
     expect(status).toMatchObject({ backupOnly: true, reason: 'budget_exceeded' });
   });
 
+  test('an unreadable line keeps its own day, or a fixed past one, and a restart never moves it to today', () => {
+    const file = logFile();
+    // Unknown field (another version wrote it), a cut-off line with no time, and one cut after its time.
+    writeFileSync(
+      file,
+      `${goodLine}\n{"time":"2026-11-20T10:00:01.000Z","gameId":"g","extra":1}\n{"gameId":"g","inpu\n`,
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const today = new Date('2026-11-25T08:00:00.000Z');
+    const ledger = openUsageLedger(file, { now: () => today, dailyBudgetThb: 0.001 });
+    // Every line counts toward the total cap, none toward today's budget.
+    expect(ledger.spentThb()).toBeGreaterThan(goodThb + estimateThb);
+    expect(ledger.spentTodayThb()).toBe(0);
+    expect(ledger.budgetExceeded()).toBe(false);
+    // On the line's own day it does count.
+    const sameDay = openUsageLedger(file, {
+      now: () => new Date('2026-11-20T12:00:00.000Z'),
+      dailyBudgetThb: 0.001,
+    });
+    expect(sameDay.spentTodayThb()).toBeGreaterThan(goodThb);
+    expect(sameDay.budgetExceeded()).toBe(true);
+  });
+
   test('a damaged line counts the tokens it still shows when that is more than the estimate', () => {
     const file = logFile();
     writeFileSync(file, '{"provider":"haiku","gameId":"g","inputTokens":900000,"outp\n');
@@ -628,6 +652,61 @@ describe('finding 8: every client string is bounded before it reaches the decisi
     expect(records).toHaveLength(1);
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).not.toContain('bad');
+  });
+});
+
+describe("the journal checks the browser's strings, not the server's (spec §9, #64)", () => {
+  const ids = {
+    gameId: 'g',
+    seatIndex: 0,
+    turnKey: '0:1',
+    stateRevision: 1,
+    decisionPoint: 'sell',
+  };
+  const run = (choice: string, events: Parameters<DecisionJournal['propose']>[2]) => {
+    const records: Record<string, unknown>[] = [];
+    const journal = new DecisionJournal((record) => records.push({ ...record }));
+    const answer = { source: 'jev', choice } as const;
+    journal.propose(ids, answer, events);
+    journal.applied(ids, answer);
+    return records;
+  };
+  const event = (over: Record<string, unknown> = {}) =>
+    ({
+      requestId: 'req/01@x y',
+      model: 'vendor/jev-1.13.0@2026',
+      questionId: 'sell',
+      choice: 'skip',
+      probabilities: { skip: 1 },
+      confidence: 1,
+      sampled: null,
+      fallbackReason: null,
+      ...over,
+    }) as never;
+
+  test('a request ID or model name with a slash, an at sign or a space is still logged', () => {
+    const records = run('skip', [event()]);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ requestId: 'req/01@x y', model: 'vendor/jev-1.13.0@2026' });
+  });
+
+  test('a newline in the server fields is escaped by the JSON line, never a second line', () => {
+    const records = run('skip', [event({ requestId: 'a\nb' })]);
+    expect(JSON.stringify(records[0])).not.toContain('\n');
+  });
+
+  test('a Sell batch of 255 Pokémon with 128-character IDs is logged, one character more is not', () => {
+    const uid = (n: number) => `${String(n).padStart(3, '0')}${'u'.repeat(125)}`;
+    const choice = `sell:${Array.from({ length: 255 }, (_, n) => uid(n)).join('+')}`;
+    expect(choice.length).toBe(MAX_SELL_CHOICE_CHARS);
+    expect(run(choice, [event({ choice })])).toHaveLength(1);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(run(`${choice}x`, [event({ choice: `${choice}x` })])).toHaveLength(0);
+  });
+
+  test('a client string outside the charset still drops the record', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(run('skip', [event({ probabilities: { 'bad key': 1 } })])).toHaveLength(0);
   });
 });
 

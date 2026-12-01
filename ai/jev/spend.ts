@@ -344,17 +344,29 @@ const salvaged = (raw: string, key: string): number | undefined => {
   return found === undefined ? undefined : Number(found);
 };
 
+/** The date of an unreadable line that shows none: far in the past, so it counts toward the total cap and no day's budget. */
+const UNKNOWN_TIME = '1970-01-01T00:00:00.000Z';
+
+/** The line's own `time`, when it is still a readable UTC timestamp; otherwise the fixed past date, never now. */
+const salvagedTime = (raw: string): string => {
+  const found = /"time"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)"/.exec(
+    raw,
+  )?.[1];
+  return found !== undefined && !Number.isNaN(Date.parse(found)) ? found : UNKNOWN_TIME;
+};
+
 /**
  * Spec §9: lines the log holds that are not valid usage lines (a write cut short by a crash, a line
  * damaged by hand, a field this version does not know) were still spend, so they are counted, never
  * dropped. Each counts as a request at least the size of the configured estimate, or the tokens it
  * still shows when that is more; one that does not say it is Haiku's is counted at the dearer of
- * the two providers. `now` dates them, so the daily budget counts them too.
+ * the two providers. Each keeps the `time` it still shows, so the daily budget counts it on its own
+ * day, and one that shows none is dated 1970: it counts toward the total cap and no day's budget,
+ * and a restart never moves it to today.
  */
 export const unreadableLines = (
   text: string,
   invalid: readonly number[],
-  now: Date = new Date(),
   config: SpendConfig = SPEND_CONFIG,
 ): UsageLine[] => {
   const rows = text.split('\n');
@@ -364,7 +376,7 @@ export const unreadableLines = (
         ? config.estimatedInputTokensPerRequest
         : config.estimatedHaikuInputTokensPerRequest;
     return {
-      time: now.toISOString(),
+      time: salvagedTime(raw),
       ...(provider === 'haiku' && { provider }),
       gameId: 'unreadable',
       requestId: null,
@@ -415,7 +427,7 @@ export const openUsageLedger = (
   return new SpendLedger({
     dailyBudgetThb: dailyBudgetFromEnv(),
     ...options,
-    lines: [...lines, ...unreadableLines(text, invalid, options.now?.(), options.config)],
+    lines: [...lines, ...unreadableLines(text, invalid, options.config)],
     append: (line) => {
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, `${mend ? '\n' : ''}${JSON.stringify(line)}\n`);

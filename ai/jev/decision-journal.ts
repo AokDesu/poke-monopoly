@@ -1,5 +1,10 @@
 import type { DecisionFallbackReason } from '../../engine/contract/decision.ts';
-import { gameIdSchema, turnKeySchema } from '../../engine/contract/schema.ts';
+import {
+  gameIdSchema,
+  MAX_ACTION_ID_CHARS,
+  MAX_SELL_CHOICE_CHARS,
+  turnKeySchema,
+} from '../../engine/contract/schema.ts';
 import type { DecisionEvent, DecisionLog, DecisionRecord } from './decision-log.ts';
 
 /** How many decisions may wait for their other half at once; the oldest is dropped past this. */
@@ -21,17 +26,23 @@ export type JournalAnswer = ({ choice: string } | { sellUids: string[] }) & {
 };
 
 /**
- * A string the log may hold (spec §9, #64): the wire already limits the IDs a browser sends, and the
- * writer checks every string again, so a record built any other way cannot put a newline, a long
- * text or a key into `logs/jev-decisions.jsonl`. `choice` can be a Sell batch (`sell:a+b`).
+ * What the log holds of what a browser chose (spec §9, #64): the wire already limits the IDs it
+ * sends, and the writer checks them again, so a record built any other way cannot put a newline, a
+ * long text or a key into `logs/jev-decisions.jsonl`. Only the client's own strings are checked:
+ * the game ID, the turn key, the decision point, the choice (a Sell batch `sell:a+b+…` can be as
+ * long as the wire allows) and the action IDs that key the probabilities. `requestId` and `model`
+ * come from Jev's reply and are written as they are: `JSON.stringify` escapes whatever they hold,
+ * so an unexpected character in a model name cannot cost a record.
  */
-const LOGGABLE = /^[\w:.+-]{1,8192}$/;
+const CLIENT_TEXT = /^[\w:.+-]+$/;
+const clientText = (text: string, max: number): boolean =>
+  text.length <= max && CLIENT_TEXT.test(text);
 const loggable = (record: DecisionRecord): boolean =>
   gameIdSchema.safeParse(record.gameId).success &&
   turnKeySchema.safeParse(record.turnKey).success &&
-  [record.decisionPoint, record.questionId, record.choice].every((text) => LOGGABLE.test(text)) &&
-  [record.requestId, record.model].every((text) => text === null || LOGGABLE.test(text)) &&
-  Object.keys(record.probabilities ?? {}).every((key) => LOGGABLE.test(key));
+  clientText(record.decisionPoint, MAX_ACTION_ID_CHARS) &&
+  clientText(record.choice, MAX_SELL_CHOICE_CHARS) &&
+  Object.keys(record.probabilities ?? {}).every((key) => clientText(key, MAX_ACTION_ID_CHARS));
 
 const keyOf = (ids: DecisionIds) =>
   JSON.stringify([ids.gameId, ids.seatIndex, ids.turnKey, ids.stateRevision, ids.decisionPoint]);
