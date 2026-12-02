@@ -20,7 +20,7 @@ import {
 } from '../haiku/client.ts';
 import { speechStatus } from '../haiku/status.ts';
 import { SPEND_CONFIG, type SpendConfig, type UsageRecorder } from '../jev/spend.ts';
-import { monotonicNow, type RequestWindow } from '../jev/window.ts';
+import { monotonicNow, type RequestWindow, type WindowReservation } from '../jev/window.ts';
 import { LINES, type Situation } from '../lines.ts';
 import { CONTENT } from '../questions/content.ts';
 import {
@@ -243,17 +243,19 @@ export const createSpeaker = ({
     quota.inFlight = true;
     if (!quotas.has(gameId)) pending.set(gameId, quota);
     let call: Promise<HaikuResult> | undefined;
-    let tookWindow = false;
+    let reservation: WindowReservation | undefined;
     try {
-      // Haiku's availability is settled before `before` runs (it may be a paid Jev check), and a
-      // line the check then stops gives the slot back.
+      // Haiku's availability is settled before `before` runs (it may be a paid Jev check). The
+      // place is this request's own, so a line the check then stops frees that one and no other,
+      // and it takes its time in the window only when the call goes out.
       if (window) {
-        if (!window.take()) return { ok: false, reason: 'rate_limited' };
-        tookWindow = true;
+        reservation = window.reserve();
+        if (!reservation) return { ok: false, reason: 'rate_limited' };
       }
       const stop = await before?.();
       if (stop) return { ok: false, reason: stop };
       if (!quotas.has(gameId)) keep(gameId, quota);
+      reservation?.commit();
       // Counted when it settles, even after the deadline: a late answer's tokens were spent.
       call = (async () => client.write(haikuRequest))()
         .catch((): HaikuFailure => ({ ok: false, fallbackReason: 'network' }))
@@ -272,7 +274,7 @@ export const createSpeaker = ({
       // The call frees the slot itself once it settles; a call never made frees it here.
       if (!call) {
         quota.inFlight = false;
-        if (tookWindow) window?.refund();
+        reservation?.release();
       }
     }
     const { promise: expired, resolve: expire } = Promise.withResolvers<'expired'>();
