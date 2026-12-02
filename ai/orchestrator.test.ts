@@ -20,6 +20,8 @@ import encounterFixture from '../engine/fixtures/encounter-with-balls.json';
 import startFixture from '../engine/fixtures/start-of-game-2p.json';
 import sellFixture from '../engine/fixtures/sell-phase-three-pokemon.json';
 import strategyFixture from '../engine/fixtures/strategy-with-items.json';
+import { caught as caughtPokemon, sell as sellScenarioState } from '../eval/jev/scenario-kit.ts';
+import { decideRequest } from '../eval/jev/scenarios.ts';
 import { realEngine } from '../sim/engine.ts';
 import { createPolicyRng, POLICIES } from '../sim/policy.ts';
 import { DEFAULT_OPTIONS, runSim } from '../sim/runner.ts';
@@ -701,6 +703,88 @@ describe('Sell Phase Nouls (§5.3)', () => {
     expect(client.requests).toHaveLength(1);
     expect(decision).toMatchObject({ source: 'fallback', fallbackReason: 'timeout' });
     expect(decision.choice).not.toBe('finish-sell');
+  });
+});
+
+// Review of #299 (#64): a split Sell batch settles one request's reservation and recorded usage
+// together, so the next request is checked against the game's token cap once, not twice.
+describe('a Sell Phase split into batches and the game token cap (§5.3, §9)', () => {
+  const GAME_CAP = 1_500;
+  const config = { ...ORCHESTRATOR_CONFIG, inputTokensPerGame: GAME_CAP };
+  const species = ['pidgey', 'rattata', 'eevee', 'machop', 'psyduck', 'growlithe', 'chansey'];
+  const team = Array.from({ length: 14 }, (_, n) => caughtPokemon(n, species[n % species.length]!));
+  const request = (): DecideRequest =>
+    decideRequest({
+      id: 'sell-split',
+      description: 'a Sell Phase of more than 12 Pokémon, sent in two requests',
+      personality: greedy,
+      acceptable: {},
+      build: () => ({ state: sellScenarioState(team) }),
+    }).request;
+  /** The first batch reports `firstTokens` input tokens; the second reports 10. */
+  const clientReporting = (firstTokens: number) => {
+    let sent = 0;
+    return createFakeJevClient((jevRequest): JevResult => {
+      sent++;
+      return {
+        ok: true,
+        answers: Object.fromEntries(
+          Object.keys(jevRequest.questions).map((name) => [
+            name,
+            { type: 'noul' as const, noul: 0 },
+          ]),
+        ),
+        requestId: `fake_${sent}`,
+        model: 'jev-fake',
+        latencyMs: 1,
+        usage: { inputTokens: sent === 1 ? firstTokens : 10, outputTokens: 0 },
+      };
+    });
+  };
+
+  test('under the cap after the first batch, the second batch goes out and its hold is not counted twice', async () => {
+    // Held and recorded at once, the first batch would read as 1,000 + 3,240 and stop the second.
+    const client = clientReporting(1_000);
+    const orchestrator = new Orchestrator({ client, config });
+    const decision = await orchestrator.decide(request());
+    expect(decision).toMatchObject({ source: 'jev', fallbackReason: null, requests: 2 });
+    expect(client.requests.map((sent) => Object.keys(sent.questions).length)).toEqual([12, 3]);
+    expect(orchestrator.usage.totals().inputTokens).toBe(1_010);
+    expect(orchestrator.usage.inputTokensCommitted()).toBe(1_010);
+  });
+
+  test('at the cap after the first batch, the second batch is not sent', async () => {
+    const client = clientReporting(GAME_CAP);
+    const orchestrator = new Orchestrator({ client, config });
+    const decision = await orchestrator.decide(request());
+    expect(decision).toMatchObject({
+      source: 'fallback',
+      fallbackReason: 'token_budget',
+      requests: 1,
+    });
+    expect(client.requests).toHaveLength(1);
+    expect(orchestrator.usage.inputTokensCommitted()).toBe(GAME_CAP);
+  });
+
+  test('a first batch that lands after the decision deadline is counted once, at the estimate, when it settles', async () => {
+    vi.useFakeTimers();
+    let answer: (result: JevResult) => void = () => {};
+    const client = createFakeJevClient(
+      () => new Promise<JevResult>((resolve) => (answer = resolve)),
+    );
+    const orchestrator = new Orchestrator({ client, config });
+    const pending = orchestrator.decide(request());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toMatchObject({ fallbackReason: 'timeout', requests: 1 });
+    const estimate = SPEND_CONFIG.estimatedInputTokensPerRequest;
+    // Held at the estimate until the late answer lands, and never recorded yet.
+    expect(orchestrator.usage.totals().inputTokens).toBe(0);
+    expect(orchestrator.usage.inputTokensCommitted()).toBe(estimate);
+    answer({ ok: false, fallbackReason: 'timeout' });
+    await vi.advanceTimersByTimeAsync(0);
+    // The hold is replaced by the recorded estimate, not added to it.
+    expect(orchestrator.usage.totals().inputTokens).toBe(estimate);
+    expect(orchestrator.usage.inputTokensCommitted()).toBe(estimate);
   });
 });
 

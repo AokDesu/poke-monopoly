@@ -494,6 +494,42 @@ describe('the request window', () => {
     expect([window.take(), window.take(), window.take()]).toEqual([true, true, false]);
   });
 
+  test('a reservation counts while pending, takes its time at commit, and frees only its own place', () => {
+    let now = 0;
+    const window = new RequestWindow(3, 1_000, () => now);
+    const first = window.reserve()!;
+    now = 100;
+    const second = window.reserve()!;
+    now = 500;
+    const third = window.reserve()!;
+    // Three places are held, so a fourth is refused although nothing was sent.
+    expect(window.reserve()).toBeUndefined();
+    // The middle one is refused downstream: its place goes back and the others stay held.
+    second.release();
+    second.release();
+    const fourth = window.reserve()!;
+    expect(window.reserve()).toBeUndefined();
+    first.commit();
+    third.commit();
+    fourth.release();
+    // Two sent, one place free; a settled reservation cannot be settled again.
+    first.release();
+    third.release();
+    expect([window.take(), window.take()]).toEqual([true, false]);
+  });
+
+  test('a reservation committed near expiry counts from its commit, not its reserve', () => {
+    let now = 0;
+    const window = new RequestWindow(1, 1_000, () => now);
+    const reservation = window.reserve()!;
+    now = 999;
+    reservation.commit();
+    now = 1_500; // a stamp taken at 0 would have expired by now
+    expect(window.take()).toBe(false);
+    now = 1_999;
+    expect(window.take()).toBe(true);
+  });
+
   test('logs once when it first refuses after a quiet period, by class only', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let now = 0;
@@ -750,6 +786,88 @@ describe('Haiku availability is settled before the paid gate', () => {
     expect(haiku.requests).toHaveLength(0);
     const second = await post(app, '/api/ai/speak', replyBody({ turnKey: 'talk:2:reply' }));
     expect(replyResponseSchema.parse(await second.json()).source).toBe('haiku');
+  });
+
+  /** Replies whose gate checks wait until the test answers them, one by one in the order they were asked. */
+  const gatedReplies = (haikuWindow: RequestWindow) => {
+    const waiting: Array<(noul: number) => void> = [];
+    const jevClient = createFakeJevClient(
+      (request) =>
+        new Promise<JevResult>((resolve) =>
+          waiting.push((noul) =>
+            resolve({
+              ...(confident(request) as JevSuccess),
+              answers: { manipulation: { type: 'noul', noul } },
+            }),
+          ),
+        ),
+    );
+    const haiku = createFakeHaikuClient(() => haikuLine());
+    const app = createApp({
+      usage: () => new SpendLedger(),
+      jevClient: () => jevClient,
+      decisionLog: () => {},
+      speech: { client: haiku, log: () => {} },
+      limits: { jevWindow: new RequestWindow(Infinity), haikuWindow },
+    });
+    const reply = async (gameId: string) =>
+      replyResponseSchema.parse(
+        await (await post(app, '/api/ai/speak', replyBody({ gameId }))).json(),
+      );
+    return { app, haiku, waiting, jevClient, reply };
+  };
+
+  test('a gate that stops one line never frees the place of another game in flight', async () => {
+    let now = 0;
+    const { haiku, waiting, jevClient, reply } = gatedReplies(
+      new RequestWindow(3, 60_000, () => now),
+    );
+    const a = reply('game-a');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(1));
+    now = 1_000;
+    const b = reply('game-b');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(2));
+    now = 50_000;
+    const c = reply('game-c');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(3));
+    // The middle game's gate stops it; the game after it keeps its place.
+    waiting[1]!(0.99);
+    expect(await b).toMatchObject({ source: 'none', fallbackReason: 'manipulation' });
+    waiting[0]!(0.01);
+    waiting[2]!(0.01);
+    expect((await a).source).toBe('haiku');
+    expect((await c).source).toBe('haiku');
+    expect(haiku.requests).toHaveLength(2);
+    // Both sent at 50 s, one place free: one more line goes, then the window is full again.
+    now = 61_000;
+    const d = reply('game-d');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(4));
+    waiting[3]!(0.01);
+    expect((await d).source).toBe('haiku');
+    expect(await reply('game-e')).toMatchObject({ source: 'none', fallbackReason: 'rate_limited' });
+  });
+
+  test('a gated reply sent near expiry counts from when the Haiku call starts', async () => {
+    let now = 0;
+    const { haiku, waiting, jevClient, reply } = gatedReplies(
+      new RequestWindow(1, 60_000, () => now),
+    );
+    const slow = reply('game-slow');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(1));
+    // The place is held while the gate is out, so a second game is refused at once.
+    expect(await reply('game-other')).toMatchObject({ fallbackReason: 'rate_limited' });
+    now = 59_000;
+    waiting[0]!(0.01);
+    expect((await slow).source).toBe('haiku');
+    expect(haiku.requests).toHaveLength(1);
+    // Past the reserve time's window, but the call went out at 59 s: still counted.
+    now = 61_000;
+    expect(await reply('game-late')).toMatchObject({ fallbackReason: 'rate_limited' });
+    now = 119_001;
+    const later = reply('game-later');
+    await vi.waitFor(() => expect(jevClient.requests).toHaveLength(2));
+    waiting[1]!(0.01);
+    expect((await later).source).toBe('haiku');
   });
 
   test('speech lines the window refused leave no game behind, so a thousand invented IDs lock nobody out', async () => {

@@ -17,13 +17,25 @@ export const SERVER_LIMITS = Object.freeze({
 /** Milliseconds on a clock that a wall-clock correction (NTP, a manual change) cannot move, so a window is never shortened or stretched. */
 export const monotonicNow = (): number => performance.now();
 
-/** At most `max` requests in any `windowMs`, counted when they are taken; a refusal counts nothing. */
+/**
+ * A place held in a `RequestWindow` for one request. It counts against the window from `reserve`,
+ * but takes its timestamp only at `commit`, the moment the request actually goes out; `release`
+ * gives it back if the request never does. Each is settled once: a second call does nothing, and
+ * one reservation never frees or commits another's.
+ */
+export interface WindowReservation {
+  commit(): void;
+  release(): void;
+}
+
+/** At most `max` requests in any `windowMs`: those sent, counted at their send time, plus those reserved and not yet settled. */
 export class RequestWindow {
   readonly #times: number[] = [];
   readonly #max: number;
   readonly #windowMs: number;
   readonly #now: () => number;
   readonly #label: string;
+  #pending = 0;
   #refusing = false;
 
   constructor(
@@ -38,11 +50,13 @@ export class RequestWindow {
     this.#label = label;
   }
 
-  /** Counts one request now; `false` (and nothing counted) when the window already holds `max`. */
-  take(): boolean {
-    const now = this.#now();
-    while (this.#times.length > 0 && this.#times[0]! <= now - this.#windowMs) this.#times.shift();
-    if (this.#times.length >= this.#max) {
+  /**
+   * Holds a place for a request that is about to be prepared; `undefined` (and nothing held) when
+   * the window already holds `max` sent and reserved requests. Commit it as the request goes out.
+   */
+  reserve(): WindowReservation | undefined {
+    this.#prune(this.#now());
+    if (this.#times.length + this.#pending >= this.#max) {
       // Once per episode, so an operator can tell a window that filled from a stream of refusals;
       // no ID, state or request text, and never counted.
       if (!this.#refusing) {
@@ -51,15 +65,36 @@ export class RequestWindow {
           `The ${this.#label} request window is full; requests fall back until it clears.`,
         );
       }
-      return false;
+      return undefined;
     }
     this.#refusing = false;
-    this.#times.push(now);
-    return true;
+    this.#pending += 1;
+    let settled = false;
+    return {
+      commit: () => {
+        if (settled) return;
+        settled = true;
+        this.#pending -= 1;
+        const now = this.#now();
+        this.#prune(now);
+        this.#times.push(now);
+      },
+      release: () => {
+        if (settled) return;
+        settled = true;
+        this.#pending -= 1;
+      },
+    };
   }
 
-  /** Gives back the slot of the latest `take` whose request never went out. */
-  refund(): void {
-    this.#times.pop();
+  /** Counts one request now, for one that goes out at once; `false` (and nothing counted) when the window is full. */
+  take(): boolean {
+    const reservation = this.reserve();
+    reservation?.commit();
+    return reservation !== undefined;
+  }
+
+  #prune(now: number): void {
+    while (this.#times.length > 0 && this.#times[0]! <= now - this.#windowMs) this.#times.shift();
   }
 }

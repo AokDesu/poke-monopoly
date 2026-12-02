@@ -699,11 +699,23 @@ export class Orchestrator {
           releaseTokens();
           throw error;
         }
-        // A late or unusable answer still counts its tokens against the game's budget.
-        void call
-          .then((result) => this.usage.record(result))
-          .catch(warnJevRejected)
-          .finally(releaseTokens);
+        // A late or unusable answer still counts its tokens against the game's budget. The tokens
+        // are recorded and the hold on them given back in one step, so they are never counted twice.
+        const settled = call.then(
+          (result) => {
+            try {
+              this.usage.record(result);
+            } catch (error) {
+              warnJevRejected(error);
+            } finally {
+              releaseTokens();
+            }
+          },
+          (error: unknown) => {
+            warnJevRejected(error);
+            releaseTokens();
+          },
+        );
         this.#logRequest(call, log, release);
         // §5.6: return at the deadline even if the client does not, and never apply an answer
         // that lands after it, even a valid one.
@@ -711,6 +723,9 @@ export class Orchestrator {
         if (result === undefined || deadline.signal.aborted) {
           return { fallbackReason: 'timeout', requests };
         }
+        // An answer in hand is settled before the next request of the batch is checked against
+        // the game's token cap; one that lands after the deadline settles on its own.
+        await settled;
         if (!result.ok) return { fallbackReason: result.fallbackReason, requests };
         results.push(result);
       }
