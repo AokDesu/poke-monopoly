@@ -46,22 +46,26 @@ export interface WatchScene {
   readonly view: SpectatorView;
 }
 
-/** A frozen playback: nothing is thinking, speaking or failing, and no clock runs. */
+/** A frozen playback: nothing is thinking, holding or failing, and no clock runs. */
 export const STATIC_PLAYBACK: TurnPlayback = {
-  speed: 'normal',
-  setSpeed: () => {},
+  pace: 'readable',
+  setPace: () => {},
+  skipping: false,
   status: null,
   statusUnavailable: false,
   thinking: false,
   failed: false,
-  line: null,
-  skipLine: () => {},
   retry: () => {},
   paused: false,
   setPaused: () => {},
   step: () => {},
   stepBlocked: null,
+  holding: false,
+  next: () => {},
+  nextBlocked: null,
+  skipToMyTurn: () => {},
   skipToEnd: () => {},
+  story: { beats: [], shown: 0, current: null, turns: new Map(), speech: new Map() },
 };
 
 /** A rival seat cloned from seat 1: only what the human seat may see of it. */
@@ -215,6 +219,26 @@ function openSocialWindow(state: GameState): void {
 }
 
 /**
+ * The human's Social window with something to deal: 20 coins, a Pidgey, a secret Repel, and a rival with a
+ * Caterpie and 20 coins (spec §4.8).
+ */
+function openDealWindow(state: GameState): void {
+  openSocialWindow(state);
+  const you = state.players[0]!;
+  you.coins = 20;
+  you.team.push(caught('pidgey'));
+  you.items.push({
+    instanceId: 'gallery:repel',
+    itemId: 'repel',
+    name: 'Repel',
+    visibility: 'secret',
+  });
+  state.players[1]!.team.push(caught('caterpie'));
+}
+
+type DealStep = 'proposed' | 'accepted' | 'countered' | 'declined' | 'committed';
+
+/**
  * Demo mode (issue #220): seat 1 (an AI) has just decided and the panel's data is made the way
  * the browser makes it, from a fake answer of the server's demo shape over that seat's real options.
  * `pick` names the answer from the seat's engine-listed actions; `then` lets the engine play on.
@@ -344,6 +368,14 @@ export function createScenes(fixtures: GalleryFixtures) {
     /** §3.1: a wild Pokémon appears and the pouch holds no Ball. The only legal action is Release. */
     noBallEncounter: (): Scene =>
       sceneOf(createFixtureStore(fixtures['encounter-no-ball'], engineContent)),
+
+    /** §4.3: the same encounter with Balls in the pouch: each Ball's chance and how many are left. */
+    encounterWithBalls: (): Scene =>
+      sceneOf(
+        createFixtureStore(fixtures['encounter-no-ball'], engineContent, (state) => {
+          state.players[0]!.balls = { poke: 4, great: 1, ultra: 0 };
+        }),
+      ),
 
     /** The same encounter once the engine applied the sole Release itself (`auto: true`). */
     noBallAutoReleased: (): Scene => {
@@ -532,6 +564,44 @@ export function createScenes(fixtures: GalleryFixtures) {
       return { store, view, teamIds: you.team.map((member) => member.instanceId) };
     },
 
+    /**
+     * §4.7: seat 0 passes Start on its own move, by the engine's own die: Start income, a Lap
+     * credited and its used Ability made ready, then the Sell Phase. `lastLap` makes it the Lap
+     * that reaches the game's target.
+     */
+    startPassed: (lastLap: boolean): Scene => {
+      const store = createFixtureStore(fixtures['shop-low-coins'], engineContent, (state) => {
+        const you = state.players[0]!;
+        state.phase = { kind: 'move', awaitingResult: true };
+        state.globalTurnNo = 9;
+        state.turnBudgets = { tacticalAction: 1, catchAttempt: 1, pokemonAbility: 1 };
+        you.ownTurnNo = 5;
+        // The fixture store plays a 3-Lap game.
+        you.creditedLap = lastLap ? 2 : 0;
+        you.routeProgress = 24 * you.creditedLap + 23;
+        you.team = [caught('caterpie', false), caught('rattata')];
+      });
+      if (!store.advance({ human: true })) throw new Error('Gallery: the move did not apply');
+      if (store.getView()!.observation.public.phase.kind !== 'sell') {
+        throw new Error('Gallery: Start was not passed');
+      }
+      return sceneOf(store);
+    },
+
+    /** C.6: seat 0's move die is out and Porygon's Calculate may roll it again, or keep it. */
+    moveRerollWindow: (): Scene => {
+      const store = createFixtureStore(fixtures['shop-low-coins'], engineContent, (state) => {
+        state.phase = { kind: 'move', awaitingResult: true };
+        state.globalTurnNo = 7;
+        state.turnBudgets = { tacticalAction: 1, catchAttempt: 1, pokemonAbility: 1 };
+        state.players[0]!.ownTurnNo = 3;
+        state.players[0]!.team = [caught('porygon')];
+      });
+      if (!store.advance({ human: true })) throw new Error('Gallery: the die did not roll');
+      if (store.getView()!.pendingDie === null) throw new Error('Gallery: no reroll window');
+      return sceneOf(store);
+    },
+
     /** The same Sell Phase after the whole team was sold in one batch. */
     wholeTeamSold: (): Scene => {
       const store = createFixtureStore(fixtures['sell-phase-three-pokemon'], engineContent);
@@ -577,6 +647,35 @@ export function createScenes(fixtures: GalleryFixtures) {
       const store = createFixtureStore(fixtures['shop-low-coins'], engineContent, openSocialWindow);
       const result = store.choose('offer-promise:seat-1:offer');
       if ('rejected' in result) throw new Error(`Gallery: ${result.reason}`);
+      return sceneOf(store);
+    },
+
+    /** §4.8: the Social window of a game where the human may offer a Deal Card; `edit` sets up what is on offer. */
+    dealWindow: (edit?: Edit): Scene =>
+      sceneOf(
+        createFixtureStore(fixtures['shop-low-coins'], engineContent, (state) => {
+          openDealWindow(state);
+          edit?.(state);
+        }),
+      ),
+
+    /** §4.8: the human offered its Pidgey for 2 coins and the Deal Card is at `step`, by the engine's own records. */
+    dealAt: (step: DealStep): Scene => {
+      const store = createFixtureStore(fixtures['shop-low-coins'], engineContent, openDealWindow);
+      const rival = { actorId: 'player-1' };
+      const sent = store.choose('deal:seat-1:give:pokemon:gallery:pidgey:coins-2');
+      if ('rejected' in sent) throw new Error(`Gallery: ${sent.reason}`);
+      if (step === 'countered') {
+        play(store, { ...rival, kind: 'counter_deal', payload: { coins: 5 } });
+      } else if (step === 'declined') {
+        play(store, { ...rival, kind: 'respond_deal', payload: { answer: 'reject' } });
+      } else if (step !== 'proposed') {
+        play(store, { ...rival, kind: 'respond_deal', payload: { answer: 'accept' } });
+        if (step === 'committed') {
+          const done = store.choose('confirm-deal');
+          if ('rejected' in done) throw new Error(`Gallery: ${done.reason}`);
+        }
+      }
       return sceneOf(store);
     },
 

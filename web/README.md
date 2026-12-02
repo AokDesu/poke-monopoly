@@ -4,18 +4,18 @@ Browser UI: one Vite + React + Tailwind CSS single-page app. Must not import fro
 
 Run with `npm run dev:web` (port 5173). Spec: §3, §3.1, §6.1. Skill: `skills/ui-rules`.
 
-| Path                    | What it holds                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/screens.ts`        | The screen state: `home`, `setup` (mode, class, AI rivals, review, first roll), `play`, `results`, `credits`. A plain value in `App`, no router. |
-| `src/setup/`            | The setup screens, spec §3: Home to the first-player roll.                                                                                       |
-| `src/board/`            | Observation-only Board, human turn controls, native Encounter dialog and seat-filtered field log (§3, §3.1, §4.2, §4.3).                         |
-| `src/gallery/`          | Developer-only gallery of every spec §3.1 row that has a screen (below). Absent from the production build.                                       |
-| `src/ui/three/`         | Three.js scenes (lazy chunk); `public/models/` holds the licensed GLB models.                                                                    |
-| `src/i18n/en.ts`        | Every player-facing string (English, spec §3), read with `t(key)`. `src/i18n/inline-text.test.ts` fails on UI text typed elsewhere.              |
-| `src/game/store.ts`     | Rules adapter: state and action log. Calls engine functions only from `engine/index.ts`.                                                         |
-| `src/game/save.ts`      | Browser storage adapter: engine `serialize` / `loadGame`, Continue, and log export.                                                              |
-| `src/ErrorBoundary.tsx` | No blank screens: a render error shows what to do next and a retry button.                                                                       |
-| `src/ui/`               | Shared controls.                                                                                                                                 |
+| Path                    | What it holds                                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/screens.ts`        | The screen state: `home`, `setup` (mode, class, AI rivals, review, first roll), `people` (seats, each person's class, review), `play`, `results`, `credits`. A plain value in `App`, no router. |
+| `src/setup/`            | The setup screens, spec §3: Home to the first-player roll.                                                                                                                                      |
+| `src/board/`            | The one-screen play layout: top bar, Board with the hand under it, seat rows and the decision card router (`TurnPanel`); seat-filtered field log in the Game record (§3, §3.1, §4.2, §4.3).     |
+| `src/gallery/`          | Developer-only gallery of every spec §3.1 row that has a screen (below). Absent from the production build.                                                                                      |
+| `src/ui/three/`         | Three.js scenes (lazy chunk); `public/models/` holds the licensed GLB models.                                                                                                                   |
+| `src/i18n/en.ts`        | Every player-facing string (English, spec §3), read with `t(key)`. `src/i18n/inline-text.test.ts` fails on UI text typed elsewhere.                                                             |
+| `src/game/store.ts`     | Rules adapter: state and action log. Calls engine functions only from `engine/index.ts`.                                                                                                        |
+| `src/game/save.ts`      | Browser storage adapter: engine `serialize` / `loadGame`, Continue, and log export.                                                                                                             |
+| `src/ErrorBoundary.tsx` | No blank screens: a render error shows what to do next and a retry button.                                                                                                                      |
+| `src/ui/`               | Shared controls.                                                                                                                                                                                |
 
 Fredoka (display) and Nunito (body) are self-hosted through `@fontsource`; the page loads nothing from another host. The Home board and class art use Three.js (`@react-three/fiber`, lazily loaded where WebGL exists); the 3D models and their licences are in `public/models/CREDITS.md`. Lint enforces the import rules: no `ai/`, and engine values only through the adapters `src/game/store.ts`, `src/game/save.ts` and `src/game/content.ts` (type imports from the engine are allowed elsewhere in `web/`; adapters use only `engine/index.ts`, and test files may import the engine directly).
 
@@ -82,13 +82,13 @@ engine catch odds (Encounter) or engine sale prices from `saleFacts` (Sell) to `
 revision checks discard late responses; failed or invalid responses leave the decision
 unchanged and show a notice with Retry.
 
-Each accepted rival action is announced: the acting rival's square and pawn are
-spotlighted in its seat colour on the board, and a "Now" strip under the board loop spells
-out the current action in the same words as the field-log row (#123). Rival actions pause
-for the readable AI pace; the human's own automatic steps keep a short pause of their own.
-Speed (Normal, Fast, Instant) and Skip line only change presentation pauses; they never
-cancel or reissue a decision, and Instant reaches the same final state as Normal for the
-same seed.
+Each rival's seat row shows its turn as short beats and keeps a summary visible until
+the rival plays again. Pace controls how long outcomes stay on screen. Step waits
+for Next, Readable (the default) holds outcomes based on their length, Fast holds
+briefly, and Instant removes the holds. Next (Space) ends a hold early. Pause (P)
+holds playback until resumed and clears when Next reaches the viewing seat.
+Skip to my turn plays at Instant while still updating the rows. A pending decision
+finishes normally through pace changes, pauses and skips.
 
 Demo mode (`?demo`, issue #220) adds a "What Jev chose" panel (`board/JevChoicePanel.tsx`) under a
 rival's decision in a one-human game, with a banner that says it shows the rival's private
@@ -119,7 +119,7 @@ labels and icons remain DOM content even without WebGL; the static meadow reuses
 credited Starter models. The read-only fixture route retains its preview note and has no
 live turn driver.
 
-The player's panel shows their own Ball pouch and items. Opponents show coins, square, completed
+The player's own row opens on their Ball pouch and items. Opponents show coins, square, completed
 Laps, team and **item count only**—never item names or Ball counts. The field log accepts only
 seat-filtered engine events from the store's redacted feed, not raw actions or logs. Its rows
 carry stable `data-message-key` catalog keys, and never dump internal UIDs or random-draw IDs.
@@ -184,16 +184,31 @@ Review at 1440×900 and 1024×768; the board is height-bounded at desktop sizes 
 loop remains visible without horizontal scrolling. Long panels and the event log remain
 available by vertical scrolling.
 
-## Players area
+## Seat rows and pace
 
-The right-hand column lists every seat as one compact row, so no seat needs scrolling to read:
-name and class, coins, square, lap, items held, team size with the first Pokémon, and a Turn
-badge with a seat-colour ring on the acting seat. A watched game adds each AI's personality and
-difficulty. A row opens that seat's team (and, for your own seat only, the Ball pouch and items)
-under it; one seat is open at a time, Enter or Space toggles it and Escape closes it. Opening is
-a local view choice that never reaches the game, and a seat shows nothing it did not show
-before. `PlayersArea.test.tsx` covers the rows, the open/close behaviour, the keyboard and
-the privacy of every seat.
+The right-hand column lists every seat as one row (`board/SeatRows.tsx`): name (You, or the
+rival's class) with its seat disc, coins, square, and the seat's last turn told as short beats
+(`board/beats.ts`, built from the seat-filtered feed only). A rival's row writes itself beat by
+beat while it plays, folds to one line 1.5 s after its turn ends and stays until the seat plays
+again; a long turn shows its last four beats and "+N more", which opens that turn in place and
+keeps focus on the same control, and the seat's next turn starts folded to four again. Speech
+shows only at Step or Readable. A row that touched the viewing seat is lit, and at the start of
+that seat's turn the touching beats are listed first above the rows. The rows take the viewing
+seat as a value (`viewerSeat`), never the store's human seat. The toggle on a
+row opens the old panel body in place: Lap, items held, badges, team (and, for your own seat
+only, the Ball pouch and items), the Backup bot reason and, for a rival, your promises with it.
+One seat is open at a time, Enter or Space toggles it and Escape closes it; opening is a local view
+choice that never reaches the game. A watched game adds each AI's personality and difficulty.
+
+`board/useTurnPlayback.ts` is the pace engine: Step, Readable (default), Fast or Instant, saved
+with every game. It holds each beat for `holdMs` (`board/pace.ts`: at Readable 1.2 s + 0.3 s per
+word, 2.5-5 s; the player's own results at least 2.5 s; a step that tells nothing 250 ms) before
+the next automatic step or AI request starts. Only Next (Space) ends a hold early (a choice the
+player makes meanwhile is told after it), Pause (P) holds the game, Skip to my turn runs at
+Instant until the player's turn and a watcher's Skip to results until the results; choosing a pace
+ends either skip. Timing never cancels or repeats an AI decision. `beats.test.ts`, `pace.test.ts`,
+`PaceEngine.test.tsx` and `PlayersArea.test.tsx` cover the beats' privacy, the hold formula, the
+controls and the rows.
 
 ## UI states gallery (dev only)
 
@@ -204,9 +219,10 @@ real component: `TurnPanel` (turn copy, Shop, AI badge and banners, the Social w
 `EncounterDialog`, `SellPanel` and `SavePrompt`; one extra row, "PvP and Gym" (spec §4.4), shows the
 challenge, defender, forced, Ability-window, Gym and reward screens, and one more, "Promises and
 memory" (spec §4.8), shows the promise offers, an offer waiting for the rival, an accepted and a
-refused one, and the memory a kept, broken or game-ended promise leaves. A closing list names the rows
-with no screen yet (free-text chat, deals, engine-only cases) so every row of the table is accounted
-for.
+refused one, and the memory a kept, broken or game-ended promise leaves, and one for spec row 6 shows
+the Deal Card (spec §4.8): its entry in the Social window, the builder, what the engine will not
+allow with its reasons, waiting, accepted, countered, declined and committed. A closing list names the
+rows with no screen yet (free-text chat, engine-only cases) so every row of the table is accounted for.
 
 The states are engine fixtures moved on only through the store's own commands
 (`createFixtureStore` in `src/game/store.ts`, scenes in `src/gallery/scenes.ts`), so the screens
@@ -224,3 +240,30 @@ that no screen of the flow links to it. `GalleryPage.test.tsx` fails if a catalo
 listed row is not on screen, or if a row of the spec's §3.1 table is neither shown nor listed.
 When a screen gains a state for a pending row, move it into `src/gallery/catalog.tsx` and add its
 keys to `SHOWN` in the test.
+
+## Deal Cards
+
+Spec §4.8, §4.2, §3.1; engine contract "Deal Cards". `game/deals.ts` reads the human seat's own
+observation, legal actions and feed (never state): the engine's listed `propose_deal` proposals and the
+greyed-out ones with their `reasonCode` and `reasonText`, the pending question, and how this turn's deal
+ended. `board/DealCard.tsx` is the one card (kind `deal`) the Social window opens from "Make a deal";
+every proposal it sends is an engine-listed choice and every figure is the engine's.
+
+- **No commit without the player's Confirm on the terms in force.** `store.confirmDeal({ revision, terms })`
+  refuses (`{ stale: true }`, nothing submitted) unless the seat's revision and the pending terms are the
+  ones the button was drawn for and `confirm_deal` is still listed. The engine's own revision check cannot
+  catch a stale screen, because a command is stamped with the current revision. A refused Confirm, or terms
+  that change while a review is open, show "The terms changed" and the refreshed terms. A rival's yes, or a
+  counter's new price, only moves the card to review; the Confirm is never the Enter key's primary action.
+- **The rival's answer is applied with no `decision`.** `store.playOpponent` answers a pending Deal Card
+  with the engine's first listed choice (accept when legal and within the rival's budget, else reject)
+  and makes no service call until the deal response route (#164 D3) is connected; the answer's source and
+  fallback reason never reach the feed, a notice, table talk or the Backup bot reason. A refusal for the
+  rival's own quota or budget reads as an ordinary no.
+- **Reload.** The pending question is engine state in the save. A question the rival still owes is asked
+  again once; an answered one shows its review and waits for a fresh Confirm. `useTurnPlayback` never
+  applies `confirm_deal` (the sole-action step is skipped while the human's window waits).
+
+Tests: `board/DealCard.test.tsx` (both formats and both directions, a counteroffer, stale and refused
+Confirms, reload, privacy of the answer and of a rival's secret item, the engine reasons) and the
+engine's `deals.test.ts` ("listed disabled with its reason").

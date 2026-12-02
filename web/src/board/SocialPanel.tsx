@@ -10,6 +10,9 @@ import {
   type PromiseDirection,
   type PromiseOffer,
 } from '../game/promises.ts';
+import { dealCardOpen, dealOptions } from '../game/deals.ts';
+import type { ConfirmDealResult, SeatFeedEntry } from '../game/store.ts';
+import type { DealTerms } from '../../../engine/index.ts';
 import { en, t, type MessageKey } from '../i18n/en.ts';
 import { className, itemName } from '../i18n/names.ts';
 import { ActionButton } from '../ui/ActionButton.tsx';
@@ -17,6 +20,8 @@ import { voiceReasonText } from '../game/tableTalk.ts';
 import { backupReasonText } from './AiTurn.tsx';
 import { possessive, seatLabel } from './labels.ts';
 import type { ChatReplyControls } from './useChatReply.ts';
+import { DecisionCard } from './DecisionCard.tsx';
+import { DealCard } from './DealCard.tsx';
 import './social-panel.css';
 
 export interface SocialPanelProps {
@@ -27,7 +32,18 @@ export interface SocialPanelProps {
   reply: ChatReplyControls;
   /** The rival's answer to this turn's promise offer, from the engine's own events. */
   answer?: PromiseAnswer | null;
+  /** The card's heading and its one line; the window's own words when absent. */
+  heading?: string;
+  lead?: string;
+  /**
+   * The AI seats: chat and promises are with AIs only, and people talk at the table (spec §4.8).
+   * Every other seat is left out. Absent, every other seat is listed, as in a one-person game.
+   */
+  aiSeats?: readonly number[];
   onChoose: (id: string) => void;
+  /** The seat's feed and the final Confirm; with both, the window offers the Deal Card (spec §4.8). */
+  feed?: readonly SeatFeedEntry[];
+  onConfirmDeal?: (shown: { revision: number; terms: DealTerms }) => ConfirmDealResult;
 }
 
 const unique = <T,>(values: readonly T[]) => [...new Set(values)];
@@ -46,9 +62,15 @@ export function SocialPanel({
   sent,
   reply,
   answer = null,
+  heading = t('social.panel'),
+  lead,
+  aiSeats,
   onChoose,
+  feed,
+  onConfirmDeal,
 }: SocialPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [dealing, setDealing] = useState(false);
   const ownSeat = observation.own.seatIndex;
   const players = observation.public.players;
   const chats = chatChoices(legalActions);
@@ -69,7 +91,8 @@ export function SocialPanel({
       {topic === 'truce' && <p>{t('social.noticeTruce')}</p>}
     </div>
   );
-  const done = chats.length === 0 && offers.length === 0;
+  const deals = feed && onConfirmDeal ? dealOptions(legalActions) : [];
+  const done = chats.length === 0 && offers.length === 0 && deals.length === 0;
   // Send remounts this window (its key is the state revision) and drops the pressed button, so focus
   // would fall to the page body. Keep a keyboard or screen-reader player's place on Continue; the
   // reply is announced by its live region. Focus that is anywhere else is left alone.
@@ -77,70 +100,103 @@ export function SocialPanel({
   useEffect(() => {
     const active = document.activeElement;
     if (!keepPlace || (active && active !== document.body)) return;
-    panelRef.current?.querySelector<HTMLElement>('[data-social-continue]')?.focus();
+    panelRef.current
+      ?.closest('.decision-card')
+      ?.querySelector<HTMLElement>('[data-social-continue]')
+      ?.focus();
   }, [keepPlace]);
-  if (pending) {
-    return (
-      <PendingPromise pending={pending} rivalName={rivalName}>
-        {notices()}
-      </PendingPromise>
-    );
-  }
-  const continueButton = skip && (
+  // Skip (or Continue once the window is used) sits in the card's footer, always in view, and
+  // Enter presses it; while a rival owes a promise answer there is none (§4.8).
+  const continueButton = skip && !pending && (
     <ActionButton
       enabled
       variant={sent || answer ? 'primary' : 'secondary'}
       data-social-continue=""
+      data-primary=""
       onClick={() => onChoose(skip.id)}
     >
       {t(done ? 'social.continue' : 'social.skip')}
     </ActionButton>
   );
-
-  if (done) {
+  // Make a deal sits beside Skip in the footer, always in view, while the window is open (spec §4.8).
+  const dealButton = feed && onConfirmDeal && deals.length > 0 && !pending && !done && (
+    <ActionButton enabled variant="secondary" data-deal-open="" onClick={() => setDealing(true)}>
+      {t('deal.open')}
+    </ActionButton>
+  );
+  if (feed && onConfirmDeal && (dealing || dealCardOpen({ observation, feed }))) {
     return (
-      <div
-        ref={panelRef}
-        className="decision-panel social-panel"
-        aria-label={t('social.panel')}
-        role="group"
-      >
-        {answer ? (
-          <PromiseResult answer={answer} ownSeat={ownSeat} rivalName={rivalName} />
-        ) : sent ? (
-          <>
-            <p className="social-sent">
-              {t('social.sent', {
-                rival: rivalName(sent.toSeatIndex),
-                summary: summaryOf(sent),
-              })}
-            </p>
-            <Reply
-              observation={observation}
-              toSeat={sent.toSeatIndex}
-              reply={reply}
-              rivalName={rivalName}
-            />
-            <p className="panel-note">{t('social.spent')}</p>
-          </>
-        ) : (
-          <p className="social-sent">{t('social.spentOther')}</p>
-        )}
-        {notices(sent?.topic)}
-        {continueButton}
-      </div>
+      <DealCard
+        observation={observation}
+        legalActions={legalActions}
+        feed={feed}
+        rivalName={(seat) =>
+          className(players.find((player) => player.seatIndex === seat)?.classId ?? '')
+        }
+        onBack={() => setDealing(false)}
+        onChoose={onChoose}
+        onConfirm={onConfirmDeal}
+      />
     );
   }
   return (
-    <OpenWindow
-      observation={observation}
-      chats={chats}
-      offers={offers}
-      rivalName={rivalName}
-      notices={notices}
-      onSend={onChoose}
-      skip={continueButton}
-    />
+    <DecisionCard
+      kind="social"
+      heading={heading}
+      lead={lead}
+      actions={
+        <>
+          {dealButton}
+          {continueButton}
+        </>
+      }
+    >
+      {pending ? (
+        <PendingPromise pending={pending} rivalName={rivalName}>
+          {notices()}
+        </PendingPromise>
+      ) : done ? (
+        <div
+          ref={panelRef}
+          className="decision-panel social-panel"
+          aria-label={t('social.panel')}
+          role="group"
+        >
+          {answer ? (
+            <PromiseResult answer={answer} ownSeat={ownSeat} rivalName={rivalName} />
+          ) : sent ? (
+            <>
+              <p className="social-sent">
+                {t('social.sent', {
+                  rival: rivalName(sent.toSeatIndex),
+                  summary: summaryOf(sent),
+                })}
+              </p>
+              <Reply
+                observation={observation}
+                toSeat={sent.toSeatIndex}
+                reply={reply}
+                rivalName={rivalName}
+              />
+              <p className="panel-note">{t('social.spent')}</p>
+            </>
+          ) : (
+            <p className="social-sent">{t('social.spentOther')}</p>
+          )}
+          {notices(sent?.topic)}
+        </div>
+      ) : (
+        <OpenWindow
+          observation={observation}
+          chats={chats}
+          offers={offers}
+          rivalName={rivalName}
+          aiSeats={aiSeats}
+          notices={notices}
+          onSend={onChoose}
+        />
+      )}
+    </DecisionCard>
   );
 }
 
@@ -203,7 +259,10 @@ function summaryOf(message: ChatMessage): string {
   switch (message.topic) {
     case 'point_leader':
       return t('social.summary.point_leader', {
-        leader: t('board.rivalLabel', { seat: message.leaderSeatIndex ?? '' }),
+        leader:
+          message.leaderSeatIndex === undefined
+            ? t('board.rivalLabel', { seat: '' })
+            : seatLabel(message.leaderSeatIndex, undefined),
       });
     case 'use_item':
     case 'hold_item':
@@ -218,17 +277,17 @@ function OpenWindow({
   chats,
   offers,
   rivalName,
+  aiSeats,
   notices,
   onSend,
-  skip,
 }: {
   observation: Observation;
   chats: ChatChoice[];
   offers: PromiseOffer[];
   rivalName: (seatIndex: number) => string;
+  aiSeats?: readonly number[];
   notices: (topic?: ChatTopic) => ReactNode;
   onSend: (id: string) => void;
-  skip: ReactNode;
 }) {
   const ownSeat = observation.own.seatIndex;
   const rivals = unique(chats.map((chat) => chat.payload.targetSeatIndex)).toSorted(
@@ -405,7 +464,7 @@ function OpenWindow({
         </p>
       )}
       {chosen ? (
-        <ActionButton enabled onClick={() => onSend(chosen.id)}>
+        <ActionButton enabled data-primary="" onClick={() => onSend(chosen.id)}>
           {t('social.send', { rival: rivalName(chosen.payload.targetSeatIndex) })}
         </ActionButton>
       ) : (
@@ -417,9 +476,9 @@ function OpenWindow({
         observation={observation}
         offers={offers}
         rivalName={rivalName}
+        aiSeats={aiSeats}
         onSend={onSend}
       />
-      {skip}
     </div>
   );
 }
@@ -436,18 +495,20 @@ function PromiseOffers({
   observation,
   offers,
   rivalName,
+  aiSeats,
   onSend,
 }: {
   observation: Observation;
   offers: PromiseOffer[];
   rivalName: (seatIndex: number) => string;
+  aiSeats?: readonly number[];
   onSend: (id: string) => void;
 }) {
   const ownSeat = observation.own.seatIndex;
   const [pick, setPick] = useState<string>();
   const rivals = observation.public.players
     .map((player) => player.seatIndex)
-    .filter((seat) => seat !== ownSeat)
+    .filter((seat) => seat !== ownSeat && (aiSeats === undefined || aiSeats.includes(seat)))
     .toSorted((a, b) => a - b);
   const chosen = offers.find((offer) => offer.id === pick);
   return (
@@ -498,7 +559,7 @@ function PromiseOffers({
         </p>
       )}
       {chosen ? (
-        <ActionButton enabled onClick={() => onSend(chosen.id)}>
+        <ActionButton enabled data-primary="" onClick={() => onSend(chosen.id)}>
           {t('promise.send', { rival: rivalName(chosen.payload.targetSeatIndex) })}
         </ActionButton>
       ) : (

@@ -3,10 +3,12 @@ import { StrictMode } from 'react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { replay, stateHash } from '../../../engine/index.ts';
 import { engineContent } from '../game/content.ts';
-import { configForSetup, createGameStore } from '../game/store.ts';
+import { configForSetup, createGameStore, type GameStore } from '../game/store.ts';
 import { t } from '../i18n/en.ts';
+import { speciesName } from '../i18n/names.ts';
+import { openRecord } from '../test/record.ts';
 import { BoardScreen } from './BoardScreen.tsx';
-import { STEP_MS } from './useTurnPlayback.ts';
+import { PACE_TIMING } from './pace.ts';
 
 // Twenty seeded human turns through the real screen: ~50 s at full parallelism, so a 60 s limit is not a margin (ET-05).
 const LONG_GAME_MS = 240_000;
@@ -64,15 +66,26 @@ function start(seed = 1) {
       <BoardScreen store={store} />
     </StrictMode>,
   );
+  current = store;
   return store;
 }
-const tick = () =>
-  act(async () => {
-    await vi.advanceTimersByTimeAsync(STEP_MS.normal);
-  });
+/**
+ * Plays on in short steps until the game moves, for at most a long Readable hold chain. Each
+ * step is its own `act`, so the pace engine re-renders and schedules its next timer in between.
+ */
+let current: GameStore | null = null;
+const tick = async () => {
+  const revision = current?.getSession()?.state.stateRevision;
+  const { hold, speechMs, fillerMs } = PACE_TIMING.readable;
+  for (let spent = 0; spent < 2 * hold!.maxMs + speechMs + fillerMs; spent += 250) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    if (current?.getSession()?.state.stateRevision !== revision) return;
+  }
+};
 function clickDecision() {
-  const area =
-    screen.queryByRole('dialog') ?? screen.getByRole('region', { name: t('turn.actions') });
+  const area = screen.getByRole('region', { name: t('turn.actions') });
   const pass = [
     t('shop.skip'),
     t('strategy.skip'),
@@ -86,10 +99,14 @@ function clickDecision() {
     fireEvent.click(pass);
     return;
   }
-  const buttons = within(area)
+  // The decision's own choices sit in the card's footer; a reward is chosen in its body.
+  const choices = area.querySelector<HTMLElement>('.decision-actions') ?? area;
+  const buttons = within(choices)
     .queryAllByRole('button')
-    .filter((entry) => !entry.hasAttribute('disabled'));
-  if (area.tagName === 'DIALOG' && buttons.length === 1) return;
+    // The pace of the table is not a decision.
+    .filter((entry) => !entry.hasAttribute('disabled') && !entry.closest('.pace-controls'));
+  // A sole Release is the game's to apply (spec §3.1), not the player's.
+  if (area.querySelector('[data-card="encounter"]') && buttons.length === 1) return;
   if (buttons[0]) fireEvent.click(buttons[0]);
   // A battle reward is selected first and committed by Confirm.
   const confirm = within(area).queryByRole('button', { name: t('battle.reward.confirm') });
@@ -119,11 +136,16 @@ test(
         view.observation.public.phase.kind === 'encounter' &&
         !view.observation.public.phase.catchRoll
       ) {
-        if (view.legalActions.enabled.length > 1) {
-          expect(screen.getByRole('region', { name: t('turn.actions') }).textContent).toContain(
-            t('turn.encounterBody'),
-          );
-        }
+        // The encounter is the card in the decision slot: the wild Pokémon, its Balls and Release.
+        const card = within(screen.getByRole('region', { name: t('turn.actions') })).getByRole(
+          'region',
+          {
+            name: t('encounter.heading', {
+              pokemon: speciesName(view.observation.public.phase.pokemon.speciesId),
+            }),
+          },
+        );
+        expect(within(card).getByRole('button', { name: t('encounter.release') })).toBeTruthy();
       }
       if (view.observation.public.players[0]!.ownTurnNo > 20) break;
       // A click may end in the next human decision (Social, then Strategy), which waits for the
@@ -134,11 +156,13 @@ test(
       expect(store.getView()!.observation.public.stateRevision).toBeGreaterThan(revision);
     }
     expect(store.getView()!.observation.public.players[0]!.ownTurnNo).toBe(21);
+    // Every catch result reached the field log, in the Game record.
+    const record = openRecord();
     for (const result of ['caught', 'escaped', 'released']) {
-      expect(document.querySelector(`[data-message-key="encounter.${result}"]`)).not.toBeNull();
+      expect(record.querySelector(`[data-message-key="encounter.${result}"]`)).not.toBeNull();
     }
     expect(
-      within(screen.getByRole('log', { name: t('board.log') })).getAllByText(
+      within(within(record).getByRole('log', { name: t('board.log') })).getAllByText(
         t('turn.automatic', { phase: t('board.phase.start') }),
       ).length,
     ).toBeGreaterThan(0);
@@ -157,9 +181,13 @@ test('Start opens Sell before the destination resolves, then continues through t
     await tick();
   }
   expect(store.getView()!.observation.public.phase.kind).toBe('sell');
-  const sellDialog = screen.getByRole('dialog');
-  expect(within(sellDialog).getByRole('heading', { name: t('turn.sellHeading') })).toBeTruthy();
-  expect(within(sellDialog).getByRole('button', { name: t('sell.keep') })).toBeTruthy();
+  const sell = screen.getByRole('region', { name: t('turn.sellHeading') });
+  expect(within(sell).getByRole('heading', { name: t('turn.sellHeading') })).toBeTruthy();
+  expect(within(sell).getByRole('button', { name: t('sell.keep') })).toBeTruthy();
+  // The banner says what passing Start gave, from the engine's own records.
+  expect(sell.querySelector('.start-banner')!.textContent).toContain(
+    t('sell.start.coins', { amount: 5 }),
+  );
   const records = store.getSession()!.log.actions;
   const move = records.findLast((record) =>
     record.events.some((event) => event.kind === 'phase_changed' && event.to === 'sell'),

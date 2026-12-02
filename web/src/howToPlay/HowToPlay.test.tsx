@@ -9,7 +9,7 @@ import shopNoCoins from '../../../engine/fixtures/shop-no-coins.json';
 import { stateHash } from '../../../engine/index.ts';
 import { App } from '../App.tsx';
 import { BoardScreen } from '../board/BoardScreen.tsx';
-import { STEP_MS } from '../board/useTurnPlayback.ts';
+import { PACE_TIMING } from '../board/pace.ts';
 import { createScenes, type Scene } from '../gallery/scenes.ts';
 import { META_KEY, SAVE_KEY, writeSave, type SaveStorage } from '../game/save.ts';
 import { content } from '../game/content.ts';
@@ -17,7 +17,7 @@ import { createGameStore } from '../game/store.ts';
 import { t } from '../i18n/en.ts';
 import { Root } from '../Root.tsx';
 import { fakeServer, watchStore } from '../test/watchGame.ts';
-import { HowToPlayButton, HowToPlayProvider } from './HowToPlay.tsx';
+import { HowToPlayProvider } from './HowToPlay.tsx';
 import { buildSteps } from './steps.ts';
 
 beforeAll(() => {
@@ -38,6 +38,9 @@ afterEach(() => {
 
 /** The app runs in StrictMode, which mounts every effect twice. */
 const renderStrict = (ui: ReactElement) => render(<StrictMode>{ui}</StrictMode>);
+/** Long enough at Readable for the longest hold, a speech line and the step after it. */
+const STEP =
+  PACE_TIMING.readable.hold!.maxMs + PACE_TIMING.readable.speechMs + PACE_TIMING.readable.fillerMs;
 const opener = () => screen.getByRole('button', { name: t('howToPlay.open') });
 const guide = () => screen.getByRole('dialog', { name: t('howToPlay.heading') });
 const noGuide = () =>
@@ -179,7 +182,7 @@ async function openSavedGame(storage: MemoryStorage, scene: Scene) {
   return store;
 }
 
-test('at a Sell Phase it opens from the Sell dialog and from the board, and a game stays exactly as it was', async () => {
+test('at a Sell Phase it opens from the Sell card and from the board, and a game stays exactly as it was', async () => {
   const user = userEvent.setup();
   const storage = memoryStorage();
   const store = await openSavedGame(storage, scenes().sellPhaseFullTeam());
@@ -195,9 +198,9 @@ test('at a Sell Phase it opens from the Sell dialog and from the board, and a ga
     save: [storage.data.get(SAVE_KEY), storage.data.get(META_KEY)],
   });
   const before = snapshot();
-  const sell = screen.getByRole('dialog', { name: t('turn.sellHeading') });
+  const sell = screen.getByRole('region', { name: t('turn.sellHeading') });
 
-  // The page behind a Sell dialog is inert, so the walkthrough opens from inside that dialog.
+  // Sell keeps focus in its card until it is answered, so the walkthrough opens from inside it.
   const from = within(sell).getByRole('button', { name: t('howToPlay.open') });
   await user.click(from);
   const dialog = guide();
@@ -223,7 +226,7 @@ test('the board offers it in its header at a Shop decision, and closing changes 
   expect(store.getView()!.observation.public.phase.kind).toBe('shop');
   const hash = stateHash(store.getSession()!.state);
   const saved = [...storage.data];
-  // The app header is the first banner; the board has headers of its own below it.
+  // The board's top bar is the first banner; the cards have headers of their own below it.
   const header = screen.getAllByRole('banner')[0]!;
   const from = within(header).getByRole('button', { name: t('howToPlay.open') });
   await user.click(from);
@@ -238,18 +241,21 @@ test('a watched game is never opened by it, and while it is open the game waits 
   vi.useFakeTimers({ shouldAdvanceTime: false });
   fakeServer();
   const store = watchStore(2);
+  // The board carries the opener in its top bar.
   renderStrict(
     <HowToPlayProvider gameWaits>
-      <HowToPlayButton />
       <BoardScreen store={store} />
     </HowToPlayProvider>,
   );
   noGuide();
   const length = () => store.getSession()!.log.actions.length;
-  const run = (steps: number) =>
-    act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP_MS.normal * steps);
-    });
+  // Each step is its own act, so the pace engine schedules its next timer in between.
+  const run = async (steps: number) => {
+    for (let step = 0; step < steps; step++)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(STEP);
+      });
+  };
   await run(4);
   expect(length()).toBeGreaterThan(0);
 
@@ -274,7 +280,6 @@ test('a rival’s question in flight when it opens is withdrawn and asked again 
   const store = watchStore(2);
   renderStrict(
     <HowToPlayProvider gameWaits>
-      <HowToPlayButton />
       <BoardScreen store={store} />
     </HowToPlayProvider>,
   );
@@ -282,7 +287,7 @@ test('a rival’s question in flight when it opens is withdrawn and asked again 
   // Play on until a decision is out to the server and held there.
   for (let step = 0; step < 60 && calls.decide === 0; step++) {
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(STEP_MS.normal);
+      await vi.advanceTimersByTimeAsync(STEP);
     });
   }
   expect(calls.decide).toBe(1);
@@ -291,14 +296,14 @@ test('a rival’s question in flight when it opens is withdrawn and asked again 
   fireEvent.click(opener());
   await act(async () => {
     release();
-    await vi.advanceTimersByTimeAsync(STEP_MS.normal * 10);
+    await vi.advanceTimersByTimeAsync(STEP * 10);
   });
   // The late answer is thrown away: it must not land while the player is reading.
   expect(length()).toBe(heldAt);
 
   fireEvent.click(within(guide()).getByRole('button', { name: t('howToPlay.close') }));
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(STEP_MS.normal * 6);
+    await vi.advanceTimersByTimeAsync(STEP * 6);
   });
   expect(calls.decide).toBeGreaterThan(1);
   expect(length()).toBeGreaterThan(heldAt);
