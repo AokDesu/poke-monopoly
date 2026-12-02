@@ -20,16 +20,16 @@ export function Board3D({ board }: { board: readonly BoardSpace[] }) {
   const still = useReducedMotion();
   return (
     <figure className="flex flex-col items-center gap-4">
-      <div
-        aria-hidden="true"
-        className="aspect-[5/4] w-full max-w-[34rem] [mask-image:radial-gradient(ellipse_closest-side,#000_70%,transparent)]"
-      >
-        {hasWebGl() && (
+      {hasWebGl() && (
+        <div
+          aria-hidden="true"
+          className="aspect-[5/4] w-full max-w-[34rem] [mask-image:radial-gradient(ellipse_closest-side,#000_70%,transparent)]"
+        >
           <Suspense fallback={null}>
             <BoardScene board={board} still={still} />
           </Suspense>
-        )}
-      </div>
+        </div>
+      )}
       <figcaption>
         <span className="sr-only">{t('home.boardCaption')}</span>
         <ul className="flex flex-wrap justify-center gap-2 text-sm font-bold">
