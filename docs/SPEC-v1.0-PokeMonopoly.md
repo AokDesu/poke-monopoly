@@ -218,7 +218,7 @@ Each turn has three budgets. They do not accumulate, and inventory and cooldown 
 
 - The active human starts engine chats and makes promise offers only to AI opponents. Human players talk to each other at the table. In an all-human game, the Social phase advances with Skip.
 - AI table talk (§5.7) is words only and sits outside the engine: it is not an action, spends no budget, is not in the action log and never changes legality or any number. There is no AI↔AI engine chat, but attack history is kept for every pair.
-- **S15 handoff scope (#55):** the engine exposes `socialTargets(state)` (AI opponents during any human seat's own Social phase) and `decisionPoint(state)` (the pending decision's kind, including the new `pvp_response`, `ability_window`, `reroll`, `reward` and `gym_entry` points) for Streams B and C. Complete 2–4-seat games with one scripted human finish when AI answers at those points time out, error, are invalid or stale: the game is unchanged and the legal-action fallback answers from the engine's own options. Jev questions, browser screens and the decision wire schema for these points remain Stream B/C work; until then the browser takes the engine's first listed choice for an AI seat there ([handoff contract](engine-contract.md#mixed-seat-completion-and-streams-bc-handoff-issue-55-s15)).
+- **S15 handoff scope (#55):** the engine exposes `socialTargets(state)` (AI opponents during any human seat's own Social phase) and `decisionPoint(state)` (the pending decision's kind, including the new `pvp_response`, `ability_window`, `reroll`, `reward` and `gym_entry` points) for Streams B and C. Complete 2–4-seat games with one scripted human finish when AI answers at those points time out, error, are invalid or stale: the game is unchanged and the legal-action fallback answers from the engine's own options. Jev questions for the PvP response, the Ability window and the reward are the server's (§5.3, #56 C3) and the browser now asks them at the AI seat's own decision point, with the server's fallback at its deadline (§5.3 "Battle decision questions", #308); the Gym entry and the Porygon reroll have no question yet, and for an AI seat there the browser still takes the engine's first listed choice ([handoff contract](engine-contract.md#mixed-seat-completion-and-streams-bc-handoff-issue-55-s15)).
 
 ### 4.3 Catching
 
@@ -507,8 +507,12 @@ challenger's and the defender's chances come from the engine's battle preview as
 hidden information is sent. Their fallback scores use the personality weights: accepting a challenge
 by the odds and the mean of `risk` and `aggression`, an Ability by the gain in the odds and
 `aggression`, a Pickpocket reaction by `liquidity`, coins by `liquidity` and an evolution by
-`aggression`. The browser submits the engine's first listed choice for these points until the
-web store routes them to the server.
+`aggression`. The browser asks the server for these three points like a Deal Card or a promise
+(#308): at the AI seat's own decision point, whatever the active seat (a PvP response is the
+defender's, a window the seat whose window is open, a reward the winner's), over `/api/ai/decide`
+with the engine's own chances for a PvP response and a battle window (none for a reward or a
+Pickpocket reaction). A service failure, a deadline or an answer the engine does not list uses the
+server's fallback policy, never the engine's first listed choice.
 
 ### 5.4 Rules for writing state and questions
 
