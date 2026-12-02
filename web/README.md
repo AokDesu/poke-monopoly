@@ -82,13 +82,13 @@ engine catch odds (Encounter) or engine sale prices from `saleFacts` (Sell) to `
 revision checks discard late responses; failed or invalid responses leave the decision
 unchanged and show a notice with Retry.
 
-Each accepted rival action is announced: the acting rival's square and pawn are
-spotlighted in its seat colour on the board, and a "Now" strip under the board loop spells
-out the current action in the same words as the field-log row (#123). Rival actions pause
-for the readable AI pace; the human's own automatic steps keep a short pause of their own.
-Speed (Normal, Fast, Instant) and Skip line only change presentation pauses; they never
-cancel or reissue a decision, and Instant reaches the same final state as Normal for the
-same seed.
+Each rival's seat row shows its turn as short beats and keeps a summary visible until
+the rival plays again. Pace controls how long outcomes stay on screen. Step waits
+for Next, Readable (the default) holds outcomes based on their length, Fast holds
+briefly, and Instant removes the holds. Next (Space) ends a hold early. Pause (P)
+holds playback until resumed and clears when Next reaches the viewing seat.
+Skip to my turn plays at Instant while still updating the rows. A pending decision
+finishes normally through pace changes, pauses and skips.
 
 Demo mode (`?demo`, issue #220) adds a "What Jev chose" panel (`board/JevChoicePanel.tsx`) under a
 rival's decision in a one-human game, with a banner that says it shows the rival's private

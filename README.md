@@ -29,19 +29,20 @@ Install with `npm ci`. Optionally copy `.env.example` to `.env`; the Jev key is 
 | `npm run eval:jev -- --offline`                    | Jev eval on recorded fixtures; no network, no key                      |
 | `npm run playtest:row -- <log.json> --code <code>` | Draft a playtest sheet row from an exported game log                   |
 | `npm run playtest:check -- <sheet.csv> [...]`      | Check playtest sheets against the template and the privacy rules       |
+| `npm run playtest:report -- <sheet.csv> [...]`     | Write result tables and charts with n from playtest sheets             |
 
 CI (job `ci`) runs typecheck, lint, format check, tests, the sim and the offline eval on every pull request.
 
 ## AI turn playback
 
-Spec: §3, §3.1, §5.7. The board shows each rival's accepted action in the field log.
-The default speed is readable: every rival action pauses two seconds, the board
-spotlights the acting rival's square and pawn in its seat colour, and a "Now" strip
-under the board names the current action in the same words as the field-log row, so
-the board and the text always point to the same move (#123). Turn speed (Normal,
-Fast, Instant) changes presentation pauses only; Skip line closes the speech bubble
-without changing a decision. Line IDs resolve through the English catalog from
-`content/lines/en/`; no server-supplied prose is rendered.
+See spec §3, §3.1 and §5.7. Each rival's seat row tells its turn in short beats as
+it plays and keeps a summary visible until that rival plays again. Set Pace to
+Step to advance each outcome with Next, Readable (the default) to give each
+outcome time to read, Fast for brief holds, or Instant to remove the holds.
+Next (Space) also ends a hold early. Pause (P) stops playback until you resume
+or Next reaches your turn. Skip to my turn plays at Instant until your turn
+begins while still updating the seat rows. These controls change playback timing
+and let any pending AI decision finish.
 
 The browser requests only the local API. It prepares `POST /api/ai/fallback`
 alongside `POST /api/ai/decide`, then uses that server-selected fallback if the
@@ -94,7 +95,7 @@ Leave `DEMO_MODE` unset on any server used for real play. The kill switch (§11 
 | `web/`      | Browser UI (Vite, React, Tailwind CSS)    |
 | `sim/`      | Simulation CLI                            |
 | `eval/`     | Jev evaluation (`eval/jev/`)              |
-| `playtest/` | Playtest sheet tools (read files only)    |
+| `playtest/` | Playtest sheet tools (files only)         |
 | `docs/`     | The spec and team guides                  |
 | `skills/`   | Project skills for coding agents          |
 

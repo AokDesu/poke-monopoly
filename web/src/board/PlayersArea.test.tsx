@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { rollForFirstPlayer } from '../game/firstPlayer.ts';
@@ -13,6 +13,7 @@ import { BoardScreen } from './BoardScreen.tsx';
 import { SeatRows } from './SeatRows.tsx';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 const RIVALS = [
@@ -167,18 +168,19 @@ test('the keyboard opens, closes and leaves focus on the seat it was using (§3)
   expect(document.activeElement).toBe(toggleOf(1));
 });
 
-test('opening and closing a seat is a view choice: it never reaches the game', async () => {
+test('opening and closing a seat is a view choice: it never reaches the game', () => {
   fakeServer();
-  const user = userEvent.setup();
+  // The clock is frozen for the whole test: the board's own timers (the automatic step after a
+  // filler pause, a hold ending) can never fire between two clicks, however slow the machine is.
+  // The clicks are synchronous events, as in the other fake-timer board tests (#64).
+  vi.useFakeTimers();
   const store = playerStore(2);
-  // Settle on the human's own decision first. Left at the first-player roll, the board plays that
-  // automatic roll after HUMAN_STEP_MS, which the clicks outlast on a loaded machine (#64).
   rollForFirstPlayer(store);
   while (store.advance());
   const before = store.getSession()!.log.actions.length;
   const revision = store.getView()!.observation.public.stateRevision;
   render(<BoardScreen store={store} />);
-  for (const seat of [0, 1, 2, 1]) await user.click(toggleOf(seat));
+  for (const seat of [0, 1, 2, 1]) fireEvent.click(toggleOf(seat));
   expect(store.getSession()!.log.actions).toHaveLength(before);
   expect(store.getView()!.observation.public.stateRevision).toBe(revision);
 });
