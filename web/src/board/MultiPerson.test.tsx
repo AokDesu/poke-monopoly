@@ -176,6 +176,69 @@ test('the chat card and the promise offers list AI rivals only; people talk at t
   expect(legends[0]).toContain('AI rival · seat 2');
 });
 
+test('a resumed deal waits for its proposer to take the device and confirm (§3, §4.8)', () => {
+  const store = table((state) => {
+    state.activeSeatIndex = 1;
+    state.phase = { kind: 'social' };
+    state.turnBudgets = { ...state.turnBudgets, socialInteraction: 1 };
+  });
+  render(<BoardScreen store={store} />);
+  fireEvent.click(passButton('Mai'));
+  fireEvent.click(screen.getByRole('button', { name: t('deal.open') }));
+  const card = () => within(screen.getByRole('region', { name: t('turn.actions') }));
+  const rival = className('researcher');
+  const price = t('deal.coinsMany', { count: 2 });
+  expect(card().getByText(t('deal.with', { rival }))).toBeTruthy();
+  fireEvent.click(card().getByRole('radio', { name: new RegExp(itemName(MAI_ITEM)) }));
+  fireEvent.click(card().getByRole('radio', { name: price }));
+  fireEvent.click(card().getByRole('button', { name: t('deal.send', { rival }) }));
+  act(() => {
+    const result = store.submit({
+      actorId: 'p2',
+      kind: 'respond_deal',
+      payload: { answer: 'accept' },
+    });
+    expect(result).toHaveProperty('accepted', true);
+  });
+
+  const { observation } = store.getView()!;
+  const pending = observation.own.pendingResponse;
+  if (pending?.kind !== 'deal') throw new Error('Expected a pending deal');
+  const shown = { revision: observation.public.stateRevision, terms: pending.terms };
+  const saved = store.getSession()!;
+  const before = saved.state.players.map((player) => player.coins);
+  act(() =>
+    store.restore(
+      saved,
+      store.getOpponents(),
+      undefined,
+      undefined,
+      [],
+      undefined,
+      undefined,
+      PEOPLE,
+    ),
+  );
+  expect(passButton('Mai')).toBeTruthy();
+  expect(hand()).toBeNull();
+  expect(pageText()).not.toContain(itemName(MAI_ITEM));
+  expect(store.confirmDeal(shown)).toEqual({ stale: true });
+  expect(store.getSession()!.log.actions).toEqual(saved.log.actions);
+
+  fireEvent.click(passButton('Mai'));
+  fireEvent.click(card().getByRole('button', { name: t('deal.confirmPrice', { coins: price }) }));
+  const { state, log } = store.getSession()!;
+  expect(state.players.map((player) => player.coins)).toEqual([
+    before[0],
+    before[1]! + 2,
+    before[2]! - 2,
+  ]);
+  expect(state.players[1]!.items).toEqual([]);
+  expect(state.players[2]!.items.map((item) => item.instanceId)).toContain('mai-item');
+  expect(log.actions.filter((record) => record.action.kind === 'confirm_deal')).toHaveLength(1);
+  expect(store.getTableView()!.feed).toEqual([]);
+});
+
 test('another person’s seat row names them and offers no promises (§4.8)', () => {
   render(<BoardScreen store={table()} />);
   fireEvent.click(passButton('Ton'));
