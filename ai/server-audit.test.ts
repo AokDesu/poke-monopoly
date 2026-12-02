@@ -519,6 +519,100 @@ describe('finding 5: a damaged usage log never undercounts spend (spec §9)', ()
     expect(sameDay.budgetExceeded()).toBe(true);
   });
 
+  // Review of #300 (#64): a line that is whole JSON is read by its top-level fields and validated like
+  // a usage line's; only a line that is not JSON is read from its text.
+  describe('a line that is whole JSON is read from its parsed fields', () => {
+    const fields = {
+      gameId: 'g',
+      requestId: null,
+      model: PINNED_JEV_MODEL,
+      inputTokens: 1000,
+      outputTokens: 0,
+      latencyMs: 5,
+      status: 'ok',
+      turnKey: 't',
+      decision: 0,
+      decisionMs: 5,
+    };
+    const dayBudgetAt = (file: string, day: string) =>
+      openUsageLedger(file, {
+        now: () => new Date(`${day}T12:00:00.000Z`),
+        dailyBudgetThb: 1,
+      });
+
+    test('an unknown field with a six-digit-fraction time keeps its own day, not 1970', () => {
+      const file = logFile();
+      writeFileSync(
+        file,
+        `${JSON.stringify({ schemaVersion: 2, time: '2026-11-20T10:00:01.123456Z', ...fields })}\n`,
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      // The regular decoder rejects it (unknown field), and accepts its time.
+      expect(readUsageLog(file).invalid).toEqual([1]);
+      expect(dayBudgetAt(file, '2026-11-20').spentTodayThb()).toBeCloseTo(estimateThb, 9);
+      expect(dayBudgetAt(file, '2026-11-21').spentTodayThb()).toBe(0);
+    });
+
+    test('a time the decoder would reject counts toward the total cap and no day', () => {
+      const file = logFile();
+      writeFileSync(
+        file,
+        [
+          { schemaVersion: 2, time: '2026-11-20T10:00:01+07:00', ...fields },
+          { schemaVersion: 2, time: '2026-11-20', ...fields },
+          { schemaVersion: 2, time: 20261120, ...fields },
+        ]
+          .map((line) => `${JSON.stringify(line)}\n`)
+          .join(''),
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const ledger = dayBudgetAt(file, '2026-11-20');
+      expect(ledger.spentThb()).toBeCloseTo(estimateThb * 3, 9);
+      expect(ledger.spentTodayThb()).toBe(0);
+    });
+
+    test('nested metadata ahead of the top-level fields does not set the time, provider or tokens', () => {
+      const file = logFile();
+      writeFileSync(
+        file,
+        `${JSON.stringify({
+          metadata: {
+            time: '2020-01-01T00:00:00.000Z',
+            provider: 'haiku',
+            gameId: 'nested',
+            inputTokens: 900_000,
+            outputTokens: 900_000,
+          },
+          time: '2026-11-21T10:00:00.000Z',
+          ...fields,
+          extra: true,
+        })}\n`,
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const ledger = dayBudgetAt(file, '2026-11-21');
+      // Jev's line, at the estimate (its own 1,000 tokens are fewer), on its own day.
+      expect(ledger.spentThb('haiku')).toBe(0);
+      expect(ledger.spentThb('jev')).toBeCloseTo(estimateThb, 9);
+      expect(ledger.spentTodayThb()).toBeCloseTo(estimateThb, 9);
+      expect(dayBudgetAt(file, '2020-01-01').spentTodayThb()).toBe(0);
+    });
+
+    test('its own top-level tokens and provider count when they are more than the estimate', () => {
+      const file = logFile();
+      writeFileSync(
+        file,
+        `${JSON.stringify({ metadata: { inputTokens: 5 }, provider: 'haiku', ...fields, time: '2026-11-21T10:00:00.000Z', inputTokens: 900_000, extra: 1 })}\n`,
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const ledger = openUsageLedger(file);
+      expect(ledger.spentThb('jev')).toBe(0);
+      expect(ledger.spentThb('haiku')).toBeGreaterThan(
+        costUsd({ provider: 'haiku', inputTokens: 900_000, outputTokens: 0 }) *
+          SPEND_CONFIG.thbPerUsd,
+      );
+    });
+  });
+
   test('a damaged line counts the tokens it still shows when that is more than the estimate', () => {
     const file = logFile();
     writeFileSync(file, '{"provider":"haiku","gameId":"g","inputTokens":900000,"outp\n');

@@ -50,6 +50,21 @@ state.players[0]!.items.push({
   visibility: 'secret',
 });
 const observation = observe(state, 0);
+// Seat 1 listens to seat 0.
+const listenerView = observe(state, 1);
+const replyRequest = (over: Record<string, unknown> = {}) => ({
+  kind: 'reply',
+  gameId: 'game-1',
+  seatIndex: 1,
+  stateRevision: listenerView.public.stateRevision,
+  observation: listenerView,
+  speakerSeat: 0,
+  quote: 'That was a lucky catch, and I am glad to see it.',
+  situation: 'catch_success',
+  personalityId: 'greedy',
+  turnKey: 'talk:7:reply',
+  ...over,
+});
 
 const request = (over: Record<string, unknown> = {}) => ({
   gameId: 'game-1',
@@ -366,6 +381,75 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
     // g-1 was used inside the idle time, so it is still live and keeps speaking.
     expect((await speak(request({ gameId: 'g-1', turnKey: '0:9' }))).json.source).toBe('haiku');
     expect(client.requests).toHaveLength(MAX_SPEECH_GAMES + 3);
+  });
+
+  describe('two first replies racing for one idle place (#64)', () => {
+    /** A full table with one idle game, `g-0`, and a gate that waits for the test to answer it. */
+    const fullTable = async () => {
+      let now = 0;
+      const verdicts: Array<(verdict: 'clean' | 'manipulation') => void> = [];
+      const gate = {
+        check: vi.fn(
+          () => new Promise<'clean' | 'manipulation'>((resolve) => verdicts.push(resolve)),
+        ),
+      };
+      const table = setup(undefined, { speech: { now: () => now, gate } });
+      await table.speak(request({ gameId: 'g-0' }));
+      now = 1_000;
+      for (let n = 1; n < MAX_SPEECH_GAMES; n++) await table.speak(request({ gameId: `g-${n}` }));
+      now = SPEECH_GAME_IDLE_MS + 500; // g-0 is idle; the rest were used 1,000 ms after it
+      const reply = (gameId: string) => table.speak(replyRequest({ gameId }));
+      return { ...table, gate, verdicts, reply };
+    };
+
+    test('the first takes the place before its gate check; the second is refused without one', async () => {
+      const { reply, gate, verdicts, client, speak } = await fullTable();
+      const calls = client.requests.length;
+      const first = reply('first');
+      await vi.waitFor(() => expect(gate.check).toHaveBeenCalledTimes(1));
+      // No second idle game: the second reply finds the book full and sends no gate check.
+      expect((await reply('second')).json).toMatchObject({
+        source: 'none',
+        fallbackReason: 'game_limit',
+      });
+      expect(gate.check).toHaveBeenCalledTimes(1);
+      verdicts[0]!('clean');
+      expect((await first).json.source).toBe('haiku');
+      expect(client.requests).toHaveLength(calls + 1);
+      // The idle game went for the first reply, and is spent.
+      expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json).toMatchObject({
+        fallbackReason: 'call_limit',
+      });
+    });
+
+    test('a first reply the gate stops gives the place back to the next, and the idle game is kept until it is taken', async () => {
+      const { reply, gate, verdicts, client, speak } = await fullTable();
+      const first = reply('first');
+      await vi.waitFor(() => expect(gate.check).toHaveBeenCalledTimes(1));
+      const second = await reply('second');
+      expect(second.json).toMatchObject({ fallbackReason: 'game_limit' });
+      verdicts[0]!('manipulation');
+      expect((await first).json).toMatchObject({ source: 'none', fallbackReason: 'manipulation' });
+      // Nothing was sent, and the idle game is back as it was: it still speaks.
+      expect(client.requests).toHaveLength(MAX_SPEECH_GAMES);
+      const third = reply('third');
+      await vi.waitFor(() => expect(gate.check).toHaveBeenCalledTimes(2));
+      verdicts[1]!('clean');
+      expect((await third).json.source).toBe('haiku');
+      expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json).toMatchObject({
+        fallbackReason: 'call_limit',
+      });
+    });
+
+    test('a refused first reply leaves the idle game live', async () => {
+      const { reply, gate, verdicts, client, speak } = await fullTable();
+      const first = reply('first');
+      await vi.waitFor(() => expect(gate.check).toHaveBeenCalledTimes(1));
+      verdicts[0]!('manipulation');
+      await first;
+      expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json.source).toBe('haiku');
+      expect(client.requests).toHaveLength(MAX_SPEECH_GAMES + 1);
+    });
   });
 
   test('a flood of fresh game IDs cannot retire a game in play', async () => {

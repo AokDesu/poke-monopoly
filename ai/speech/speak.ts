@@ -73,6 +73,9 @@ export class InvalidSpeakRequest extends Error {
   }
 }
 
+/** The place of an idle game, retired for a new game's first request and given back if that request never goes out. */
+type TableSlot = { id: string; quota: SpeechQuota };
+
 /** A game's lifetime Haiku accounting (spec §9); a few counters, retired rather than reset, so a game cannot reset its own limits. */
 class SpeechQuota {
   calls = 0;
@@ -166,37 +169,44 @@ export const createSpeaker = ({
     return undefined;
   };
 
-  /** Keeps a game whose first call goes out, retiring the least recently used idle game if the book is full. */
-  const keep = (gameId: string, quota: SpeechQuota) => {
-    if (quotas.size >= MAX_SPEECH_GAMES && retired.size < MAX_RETIRED_SPEECH_GAMES) {
-      // `limitFor` found one idle before the request went out; if concurrent requests took it, the
-      // book is over by a few games until one of them idles, and nothing is lost.
-      const idle = idleGame();
-      if (idle !== undefined) {
-        quotas.delete(idle);
-        retired.add(idle);
-      }
-    }
-    quotas.set(gameId, quota);
+  /**
+   * A new game past the table size takes an idle game's place, and takes it before its gate check
+   * and call: the idle game is retired at once, so two first requests racing for one idle place
+   * cannot both have it, and a request that does not go out gives it back with `releaseSlot`.
+   */
+  const claimSlot = (): TableSlot | undefined => {
+    const id = idleGame();
+    if (id === undefined || retired.size >= MAX_RETIRED_SPEECH_GAMES) return undefined;
+    const quota = quotas.get(id)!;
+    quotas.delete(id);
+    retired.add(id);
+    return { id, quota };
+  };
+
+  /** Gives back a place claimed for a request that never went out; the game is as it was, as the least recently used. */
+  const releaseSlot = ({ id, quota }: TableSlot) => {
+    retired.delete(id);
+    quotas.set(id, quota);
   };
 
   /**
    * The game's quota, or the reason it may not call now. Looking never adds a game: one is kept
    * only when its call goes out, after the window and the gate have passed (spec §9, #64), so a
-   * refused request retires and fills nothing.
+   * refused request fills nothing. A new game with the table full comes with the place it claimed.
    */
   const limitFor = (
     gameId: string,
-  ): { quota: SpeechQuota; reason?: undefined } | { reason: SpeakFallbackReason } => {
+  ):
+    | { quota: SpeechQuota; slot?: TableSlot; reason?: undefined }
+    | { reason: SpeakFallbackReason } => {
     if (retired.has(gameId)) return { reason: 'call_limit' };
     const kept = quotas.get(gameId);
     const quota = kept ?? pending.get(gameId);
     if (!quota) {
-      const full = quotas.size + pending.size >= MAX_SPEECH_GAMES;
-      if (full && (idleGame() === undefined || retired.size >= MAX_RETIRED_SPEECH_GAMES)) {
-        return { reason: 'game_limit' };
-      }
-      return { quota: new SpeechQuota(now()) };
+      if (quotas.size + pending.size < MAX_SPEECH_GAMES) return { quota: new SpeechQuota(now()) };
+      const slot = claimSlot();
+      if (!slot) return { reason: 'game_limit' };
+      return { quota: new SpeechQuota(now()), slot };
     }
     quota.lastUsed = now();
     if (kept) {
@@ -237,7 +247,7 @@ export const createSpeaker = ({
     if (!status.enabled) return { ok: false, reason: status.reason! };
     const limit = limitFor(gameId);
     if (limit.reason) return { ok: false, reason: limit.reason };
-    const { quota } = limit;
+    const { quota, slot } = limit;
 
     const haikuRequest: HaikuRequest = { gameId, turnKey, system: SPEECH_INSTRUCTION, prompt };
     quota.inFlight = true;
@@ -254,7 +264,7 @@ export const createSpeaker = ({
       }
       const stop = await before?.();
       if (stop) return { ok: false, reason: stop };
-      if (!quotas.has(gameId)) keep(gameId, quota);
+      quotas.set(gameId, quota);
       reservation?.commit();
       // Counted when it settles, even after the deadline: a late answer's tokens were spent.
       call = (async () => client.write(haikuRequest))()
@@ -275,6 +285,7 @@ export const createSpeaker = ({
       if (!call) {
         quota.inFlight = false;
         reservation?.release();
+        if (slot) releaseSlot(slot);
       }
     }
     const { promise: expired, resolve: expire } = Promise.withResolvers<'expired'>();
