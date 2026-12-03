@@ -1,7 +1,7 @@
 import type { LegalAction, Observation } from '../../../engine/index.ts';
 import type { DecisionDetail } from '../../../engine/contract/decision.ts';
 import { t } from '../i18n/en.ts';
-import { itemName, speciesName } from '../i18n/names.ts';
+import { itemName, memberName, speciesName } from '../i18n/names.ts';
 import type { OpponentAnswer } from './ai.ts';
 import { currentForm } from './content.ts';
 
@@ -73,7 +73,17 @@ function optionLabel(action: LegalAction, { observation, viewerSeat }: Context):
       return label;
     }
     case 'skip':
-      return t('demo.option.skip');
+      // An Ability window's pass (§4.4) is not an item skip.
+      return t(action.id === 'pass-window' ? 'demo.option.noAbility' : 'demo.option.skip');
+    case 'respond_pvp':
+      return t(action.payload.accept ? 'demo.option.acceptBattle' : 'demo.option.declineBattle');
+    case 'choose_reward':
+      return action.payload.kind === 'coins'
+        ? t('demo.option.rewardCoins')
+        : t('demo.option.rewardEvolve', {
+            pokemon: memberName(actor?.team ?? [], action.payload.instanceId),
+            form: speciesName(action.payload.nextFormId),
+          });
     case 'catch':
       return t('demo.option.catch', { ball: t(`board.ball.${action.payload.ballType}`) });
     case 'release':

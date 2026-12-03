@@ -10,16 +10,24 @@ import {
   createRng,
   d6,
   deserialize,
+  legalActions,
+  observe,
   pendingDecision,
   serialize,
   stateHash,
   type GameState,
 } from '../../../engine/index.ts';
 import { engineContent } from '../game/content.ts';
+import { demoChoiceOf } from '../game/demoChoice.ts';
+import { fakeJevAnswer } from '../game/fakeJevAnswer.ts';
+import { readJevDetail } from '../game/jevDetailAdapter.ts';
 import { createGameStore, type GameStore } from '../game/store.ts';
 import { t } from '../i18n/en.ts';
 import { openFolds } from '../test/folds.ts';
 import { chancesText } from './BattleTerms.tsx';
+import { backupSeats } from './AiTurn.tsx';
+import { JevChoicePanel, latestJevChoice } from './JevChoicePanel.tsx';
+import { seatLabel } from './labels.ts';
 import { TurnPanel } from './TurnPanel.tsx';
 import { STATIC_PLAYBACK } from '../gallery/scenes.ts';
 
@@ -651,6 +659,91 @@ for (const [point, reach] of POINTS) {
     expect(applied!.decision).toMatchObject({ source: 'fallback', fallbackReason: 'network' });
   });
 }
+
+/**
+ * A three-seat table (one human, seat 0): AI seat 1 is active and has challenged AI seat 2, which owes the
+ * answer. Seat 1's turn is not seat 2's decision, so a decision credited to the active seat is credited wrongly.
+ */
+function aiVersusAi(demo = false) {
+  const state = game(['main-character', 'researcher', 'rival'], {
+    1: 'charmander',
+    2: 'eevee',
+  });
+  for (const player of state.players) player.team[0]!.abilityReady = false;
+  state.activeSeatIndex = 1;
+  const store = createGameStore({ demo: () => demo });
+  store.restore({ state: rig(state, 1, 6), log: createGameLog(state) });
+  declare(store, 'p1', { targetSeatIndex: 2 });
+  expect(pointOf(store)!.seatIndex).toBe(2);
+  expect(stateOf(store).activeSeatIndex).toBe(1);
+  return store;
+}
+
+test.each(POINTS)(
+  "%s: the demo panel names each of the AI's options in words, never 'Another option' (§3, §4.4)",
+  (point, reach) => {
+    const state = stateOf(reach());
+    const enabledActions = legalActions(state, 1).enabled;
+    const options = enabledActions.map((action) => ({
+      id: action.id,
+      probability: 1 / enabledActions.length,
+    }));
+    const choice = enabledActions.at(-1)!.id;
+    const demo = demoChoiceOf({
+      answer: { source: 'jev', choice },
+      detail: readJevDetail(fakeJevAnswer({ choice, options })),
+      decisionPoint: point,
+      enabledActions,
+      observation: observe(state, 1),
+      viewerSeat: 0,
+    })!;
+    const labels = Object.fromEntries(demo.rows.map((row) => [row.id, row.label]));
+    expect(Object.values(labels)).not.toContain(t('demo.option.other'));
+    expect(new Set(Object.values(labels)).size).toBe(enabledActions.length);
+    if (point === 'pvp_response') {
+      expect(labels).toEqual({
+        'accept-pvp': t('demo.option.acceptBattle'),
+        'decline-pvp': t('demo.option.declineBattle'),
+      });
+    } else if (point === 'ability_window') {
+      expect(labels['pass-window']).toBe(t('demo.option.noAbility'));
+    } else {
+      expect(labels['reward:coins']).toBe(t('demo.option.rewardCoins'));
+      expect(Object.values(labels).some((label) => label.startsWith('Evolve '))).toBe(true);
+    }
+  },
+);
+
+test('the Backup bot badge is for the AI that answered, not the seat whose turn it is (§3, §4.4)', async () => {
+  const store = aiVersusAi();
+  serve({ fallback: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  expect(store.getView()!.feed.findLast((entry) => entry.decision)).toMatchObject({
+    decidedBy: 2,
+    decision: { source: 'fallback', fallbackReason: 'network' },
+  });
+  const badges = backupSeats(store.getView()!, null);
+  expect([...badges.keys()]).toEqual([2]);
+});
+
+test('a decision Jev answered gives no Backup bot badge to either seat (§3)', async () => {
+  const store = aiVersusAi();
+  serve({ decide: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  expect(backupSeats(store.getView()!, null).size).toBe(0);
+});
+
+test('the demo panel names the AI that answered, not the seat whose turn it is (§3, §4.4)', async () => {
+  const store = aiVersusAi(true);
+  serve({ fallback: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  const shown = latestJevChoice(store.getView()!);
+  expect(shown).toMatchObject({ choice: { source: 'fallback' }, entry: { decidedBy: 2 } });
+  render(<JevChoicePanel view={store.getView()!} />);
+  const named = screen.getByText(/ · /, { selector: '.jev-decision' }).textContent!;
+  expect(named).toContain(seatLabel(2, 0));
+  expect(named).not.toContain(seatLabel(1, 0));
+});
 
 test('an answer the engine does not list is refused, never replaced by the first listed choice (§3.1)', async () => {
   const store = pvpResponse();

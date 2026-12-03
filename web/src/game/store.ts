@@ -105,6 +105,11 @@ export interface SeatFeedEntry {
   };
   readonly record: SeatActionRecord;
   readonly decision?: AiDecision;
+  /**
+   * The seat that answered when `decision` is set: the engine's decision owner, which is not the active
+   * seat for a PvP response, an Ability window or a reward (§4.4). Credit a decision to this seat.
+   */
+  readonly decidedBy?: number;
   readonly lineContext?: { pokemonSpeciesId?: string; coins?: number; targetSeatIndex?: number };
 }
 
@@ -627,6 +632,9 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
         ...feed,
         ...records.flatMap((record): SeatFeedEntry[] => {
           const visible = recordFor(before, record, seatIndex, shown);
+          const decider = players.find(
+            (player) => player.actorId === record.action.actorId,
+          )?.seatIndex;
           // A chat between two other seats is absent from this seat's feed (spec §4.8).
           if (!visible) return [];
           shown++;
@@ -648,6 +656,7 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
               record: visible,
               ...(decision && {
                 decision,
+                ...(decider !== undefined && { decidedBy: decider }),
                 lineContext: {
                   ...(pokemon && { pokemonSpeciesId: pokemon.speciesId }),
                   ...(sale?.kind === 'coin_transfer' && { coins: sale.amount }),

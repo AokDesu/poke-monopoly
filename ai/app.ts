@@ -5,6 +5,7 @@ import {
   decisionOutcomeSchema,
   decisionRequestSchema,
   decisionResponseSchema,
+  type DecisionRequest,
   type DecisionResponse,
 } from '../engine/contract/decision.ts';
 import {
@@ -76,6 +77,18 @@ const toResponse = (answer: DeciderAnswer, requestId: string, started: number): 
     requestId,
     latencyMs: Math.round(performance.now() - started),
   });
+
+/**
+ * The answer for a decider that threw or gave a non-option (spec §3.1): the fallback policy over the
+ * engine's options, never the first listed one. A Deal Card keeps its own rule, the refusal (§5.3).
+ */
+const failedDecider = (
+  request: DecisionRequest,
+  reason: 'not_an_option' | 'decider_error',
+): DeciderAnswer =>
+  request.decisionPoint === 'deal_response'
+    ? fallbackAnswer(request, reason)
+    : policyAnswer(request, reason);
 
 /** Spec §3 demo mode: a server switch, read per call; only the exact strings "1" and "true" mean on. */
 const demoMode = (): boolean => {
@@ -289,14 +302,15 @@ export const createApp = ({
           answer = await decider(request, { status: jevStatus(usage) });
           events = answer.events;
           if (!isOption(request, answer)) {
-            answer = fallbackAnswer(request, 'not_an_option');
+            // §3.1: discard the answer and use the fallback policy, never the first listed action.
+            answer = failedDecider(request, 'not_an_option');
             events = undefined;
           }
         } catch (error) {
           console.warn(
-            `A decider failed unexpectedly (${errorClass(error)}); the first option stands.`,
+            `A decider failed unexpectedly (${errorClass(error)}); the fallback policy decides.`,
           );
-          answer = fallbackAnswer(request, 'decider_error');
+          answer = failedDecider(request, 'decider_error');
         }
         journal.propose(request, answer, events ?? []);
         return c.json(

@@ -1136,6 +1136,11 @@ export const en = {
   'demo.option.release': 'Release {pokemon}',
   'demo.option.sell': 'Sell {pokemon}',
   'demo.option.challenge': 'Challenge {target}',
+  'demo.option.acceptBattle': 'Accept the battle',
+  'demo.option.declineBattle': 'Decline the battle',
+  'demo.option.noAbility': 'Use no Ability',
+  'demo.option.rewardCoins': 'Take the coins',
+  'demo.option.rewardEvolve': 'Evolve {pokemon} into {form}',
   'demo.option.other': 'Another option',
 
   // Demo scenes (`?demo`, issue #222, spec §3, §11): a seed plus legal engine actions, announced as prepared.

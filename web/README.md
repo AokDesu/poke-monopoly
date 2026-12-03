@@ -175,9 +175,13 @@ opponent). `TurnPanel` routes on them, so a human defender answers while the opp
 - **Result**: `BattleResult` keeps the latest battle's rows (challenge, answer, both dice, result,
   badge, the amount that actually moved, protection, evolution) beside the board until the seat's
   own next turn. The field log announces the same events through `battleMessages.ts`.
-- AI seats still answer these points with the engine's first listed choice, logged as a fallback
-  with reason `unsupported_decision_point`; no service is called, so an unavailable one changes
-  nothing. Rival is now an open class: its forced challenge has its control.
+- AI seats answer a PvP response, an Ability window (a battle window or a Pickpocket reaction) and a
+  reward through the decision service at the seat's own decision point (#308), with the server's
+  fallback policy at the deadline or when the service fails; a decision is credited to the seat that
+  answered (`SeatFeedEntry.decidedBy`), not the seat whose turn it is. Only the Gym entry and the
+  Porygon reroll still take the engine's first listed choice, logged as a fallback with reason
+  `unsupported_decision_point`; no service is called there. Rival is now an open class: its forced
+  challenge has its control.
 
 Run `npm run dev` for API plus Vite, or `npm run build` and `npm start` for the built app.
 Review at 1440×900 and 1024×768; the board is height-bounded at desktop sizes so the whole
@@ -255,9 +259,9 @@ every proposal it sends is an engine-listed choice and every figure is the engin
   catch a stale screen, because a command is stamped with the current revision. A refused Confirm, or terms
   that change while a review is open, show "The terms changed" and the refreshed terms. A rival's yes, or a
   counter's new price, only moves the card to review; the Confirm is never the Enter key's primary action.
-- **The rival's answer is applied with no `decision`.** `store.playOpponent` answers a pending Deal Card
-  with the engine's first listed choice (accept when legal and within the rival's budget, else reject)
-  and makes no service call until the deal response route (#164 D3) is connected; the answer's source and
+- **The rival's answer is applied with no `decision`.** `store.playOpponent` asks the server's
+  `deal_response` question (#164 D3) at the rival's own seat, and its bounded fallback (a deadline, a failed
+  service or a bad answer) is the refusal, never the first listed accept; the answer's source and
   fallback reason never reach the feed, a notice, table talk or the Backup bot reason. A refusal for the
   rival's own quota or budget reads as an ordinary no.
 - **Reload.** The pending question is engine state in the save. A question the rival still owes is asked

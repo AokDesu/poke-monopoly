@@ -511,8 +511,10 @@ by the odds and the mean of `risk` and `aggression`, an Ability by the gain in t
 (#308): at the AI seat's own decision point, whatever the active seat (a PvP response is the
 defender's, a window the seat whose window is open, a reward the winner's), over `/api/ai/decide`
 with the engine's own chances for a PvP response and a battle window (none for a reward or a
-Pickpocket reaction). A service failure, a deadline or an answer the engine does not list uses the
-server's fallback policy, never the engine's first listed choice.
+Pickpocket reaction). A service failure, a deadline, a decision route that throws or an answer the
+engine does not list uses the server's fallback policy, never the engine's first listed choice. The
+Backup bot badge and the demo panel credit the AI seat that answered, which is not the active seat for
+these three points.
 
 ### 5.4 Rules for writing state and questions
 
