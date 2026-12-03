@@ -62,7 +62,7 @@ What must be proven:
 - 6 core classes with passive abilities. Team Rocket and Collector are cut (§10).
 - Content is tiered: core is the starter lines of the 6 classes; the target is 19 base species with evolution lines and Abilities.
 - 3 Ball types, 7 utility items, one board and 6 events. No Market, Buyer or Trend.
-- 4 personality presets. Easy and Normal are the two levels. Gate G2 decided this: Hard is cut from the UI (§5.6, §10).
+- 4 personality presets. Two difficulty levels, Easy and Normal; gate G2 cut Hard from the UI (§5.6, §10).
 - Short chat, instant-trade Deal Cards, and one promise type (`no_attack`).
 - AI opponents speak short English lines: line-bank lines, and table talk and chat replies written by Haiku in the voice of the seat's setup (class, personality, difficulty) and the game's world, with the line bank as fallback (§5.7).
 - Local save, log export, replay, simulation, eval set and user playtest.
