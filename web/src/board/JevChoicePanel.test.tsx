@@ -228,6 +228,7 @@ test('the panel never shows the human seat’s own decision', async () => {
     feed: view.feed.map((entry) => ({
       ...entry,
       before: { ...entry.before, activeSeatIndex: view.seatIndex },
+      decidedBy: view.seatIndex,
     })),
   };
   expect(latestJevChoice(asHuman)).toBeUndefined();
