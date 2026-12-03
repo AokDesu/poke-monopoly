@@ -15,21 +15,21 @@ Install with `npm ci`. Optionally copy `.env.example` to `.env`; the Jev key is 
 
 ## Commands
 
-| Command                                            | What it does                                                           |
-| -------------------------------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`                                      | API on port 8787 and web app on port 5173 together; `/api` is proxied  |
-| `npm run dev:api` / `npm run dev:web`              | Each one alone                                                         |
-| `npm run build`                                    | Build the web app into `web/dist`                                      |
-| `npm start`                                        | Serve the API and the built web app on port 8787                       |
-| `npm run typecheck`                                | TypeScript, strict                                                     |
-| `npm run lint`                                     | ESLint, including the folder import and no-IO rules                    |
-| `npm run format` / `npm run format:check`          | Prettier, write or check                                               |
-| `npm test`                                         | Vitest                                                                 |
-| `npm run sim -- --games 100 --seed 1`              | Simulation CLI; prints one JSON line (`npm run -s` hides npm's banner) |
-| `npm run eval:jev -- --offline`                    | Jev eval on recorded fixtures; no network, no key                      |
-| `npm run playtest:row -- <log.json> --code <code>` | Draft a playtest sheet row from an exported game log                   |
-| `npm run playtest:check -- <sheet.csv> [...]`      | Check playtest sheets against the template and the privacy rules       |
-| `npm run playtest:report -- <sheet.csv> [...]`     | Write result tables and charts with n from playtest sheets             |
+| Command                                                     | What it does                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`                                               | API on port 8787 and web app on port 5173 together; `/api` is proxied  |
+| `npm run dev:api` / `npm run dev:web`                       | Each one alone                                                         |
+| `npm run build`                                             | Build the web app into `web/dist`                                      |
+| `npm start`                                                 | Serve the API and the built web app on port 8787                       |
+| `npm run typecheck`                                         | TypeScript, strict                                                     |
+| `npm run lint`                                              | ESLint, including the folder import and no-IO rules                    |
+| `npm run format` / `npm run format:check`                   | Prettier, write or check                                               |
+| `npm test`                                                  | Vitest                                                                 |
+| `npm run sim -- --games 100 --seed 1`                       | Simulation CLI; prints one JSON line (`npm run -s` hides npm's banner) |
+| `npm run eval:jev -- --offline`                             | Jev eval on recorded fixtures; no network, no key                      |
+| `npm run --silent playtest:row -- <log.json> --code <code>` | Draft one CSV row from an exported game log                            |
+| `npm run playtest:check -- <sheet.csv> [...]`               | Check playtest sheets against the template and the privacy rules       |
+| `npm run playtest:report -- <sheet.csv> [...]`              | Write result tables and charts with n from playtest sheets             |
 
 CI (job `ci`) runs typecheck, lint, format check, tests, the sim and the offline eval on every pull request.
 
