@@ -63,7 +63,7 @@ test('a class another rival has is greyed with that rival named (§3)', () => {
   // Editing rival 1: rival 2's class is taken, and so is the human's.
   const fisherman = screen.getByRole('radio', { name: /^Fisherman/ });
   expect(reasonOf(fisherman)).toBe(
-    t('opponents.classTaken', { holder: t('board.rivalLabel', { seat: 2 }) }),
+    'AI rival · seat 2 has this class. Classes cannot repeat in one game.',
   );
   expect(screen.getByRole('radio', { name: /^Researcher/ })).toHaveProperty('disabled', true);
   expect(screen.getByRole('radio', { name: /^Bug Catcher/ })).toHaveProperty('disabled', false);

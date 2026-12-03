@@ -211,13 +211,13 @@ export function OpponentScreen({
             name={`rival-${at}`}
             rival={rival}
             classes={classes}
-            holderOf={(classId) => {
+            classDisabledReason={(classId) => {
               const holder = classHolder(human, rivals, classId, at);
               return holder === undefined
                 ? undefined
                 : holder === 'human'
-                  ? t('seat.you')
-                  : label(holder);
+                  ? t('opponents.classTakenByYou')
+                  : t('opponents.classTaken', { holder: label(holder) });
             }}
             classTitle={t(text.class)}
             starterTitle={t(text.starter)}
