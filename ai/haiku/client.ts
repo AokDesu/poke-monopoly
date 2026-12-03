@@ -231,14 +231,13 @@ export const createHaikuClient = ({
   deadlineMs = HAIKU_DEADLINE_MS,
   config = SPEND_CONFIG,
   now = () => new Date(),
-}: HaikuClientOptions = {}): HaikuClient => ({
-  async write(request) {
-    if (!haikuEnabled(env)) return notSent('disabled');
-    const apiKey = haikuApiKey(env);
-    if (!apiKey) return notSent('missing_key');
-    const ledger = usage();
-    if (ledger.budgetExceeded('haiku')) return notSent('budget_exceeded');
-
+}: HaikuClientOptions = {}): HaikuClient => {
+  /** One request that holds its place under the cap: sent, timed, billed and recorded. */
+  const dispatch = async (
+    ledger: UsageRecorder,
+    apiKey: string,
+    request: HaikuRequest,
+  ): Promise<HaikuResult> => {
     const time = now().toISOString();
     const started = performance.now();
     const deadline = new AbortController();
@@ -304,5 +303,28 @@ export const createHaikuClient = ({
       ...(outcome.status !== undefined && { status: outcome.status }),
       usage: billed,
     };
-  },
-});
+  };
+
+  return {
+    async write(request) {
+      if (!haikuEnabled(env)) return notSent('disabled');
+      const apiKey = haikuApiKey(env);
+      if (!apiKey) return notSent('missing_key');
+      const ledger = usage();
+      // Spec §9: the estimate is held from here until the billed line is recorded, so requests of
+      // several games in flight cannot all pass the same remaining balance. A recorder that
+      // cannot hold only checks the guard.
+      const release = ledger.reserve
+        ? ledger.reserve('haiku')
+        : ledger.budgetExceeded('haiku')
+          ? null
+          : undefined;
+      if (release === null) return notSent('budget_exceeded');
+      try {
+        return await dispatch(ledger, apiKey, request);
+      } finally {
+        release?.();
+      }
+    },
+  };
+};
