@@ -33,7 +33,12 @@ import {
   type UsageLine,
   type UsageRecorder,
 } from './jev/spend.ts';
-import { MAX_SELL_CHOICE_CHARS } from '../engine/contract/schema.ts';
+import {
+  MAX_INSTANCE_ID_CHARS,
+  MAX_SELL_CHOICE_CHARS,
+  MAX_SELL_UIDS,
+} from '../engine/contract/schema.ts';
+import { MAX_BODY_BYTES } from './app.ts';
 import { DecisionJournal } from './jev/decision-journal.ts';
 import { isStrategyQuestionAction } from './questions/strategy.ts';
 
@@ -723,6 +728,42 @@ describe('finding 8: every client string is bounded before it reaches the decisi
     expect(seen).toHaveLength(0);
   });
 
+  test('the Sell outcome limit is what the HTTP limit reads: the largest outcome is taken, one Pokémon more is refused', async () => {
+    const app = logApp();
+    const uid = (n: number) =>
+      `${String(n).padStart(3, '0')}${'u'.repeat(MAX_INSTANCE_ID_CHARS - 3)}`;
+    const biggest = outcome({
+      // Every other field at its longest, so nothing is left over for the Pokémon.
+      gameId: 'g'.repeat(64),
+      turnKey: 't'.repeat(128),
+      seatIndex: Number.MAX_SAFE_INTEGER,
+      stateRevision: Number.MAX_SAFE_INTEGER,
+      decisionPoint: 'sell',
+      fallbackReason: 'revision_mismatch',
+      choice: undefined,
+      sellUids: Array.from({ length: MAX_SELL_UIDS }, (_, n) => uid(n)),
+    });
+    expect(JSON.stringify(biggest).length).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect((await decide(app, biggest, '/api/ai/outcome')).status).toBe(204);
+    // Past the limit the schema says no (a 400 naming `sellUids`), not the body limit (a 413).
+    const tooMany = outcome({
+      choice: undefined,
+      decisionPoint: 'sell',
+      sellUids: Array.from({ length: MAX_SELL_UIDS + 1 }, (_, n) => `p${n}`),
+    });
+    const refused = await decide(app, tooMany, '/api/ai/outcome');
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: 'invalid_request', paths: ['sellUids'] });
+    // And an outcome the HTTP limit refuses was never one the schema promised.
+    const oversized = outcome({
+      choice: undefined,
+      decisionPoint: 'sell',
+      sellUids: Array.from({ length: MAX_SELL_UIDS + 10 }, (_, n) => uid(n)),
+    });
+    expect(JSON.stringify(oversized).length).toBeGreaterThan(MAX_BODY_BYTES);
+    expect((await decide(app, oversized, '/api/ai/outcome')).status).toBe(413);
+  });
+
   test('the same IDs are refused on every route that takes them', async () => {
     const app = logApp();
     for (const path of ['/api/ai/decide', '/api/ai/fallback']) {
@@ -789,9 +830,9 @@ describe("the journal checks the browser's strings, not the server's (spec §9, 
     expect(JSON.stringify(records[0])).not.toContain('\n');
   });
 
-  test('a Sell batch of 255 Pokémon with 128-character IDs is logged, one character more is not', () => {
+  test('a Sell batch of the most Pokémon the outcome allows, with 128-character IDs, is logged, one character more is not', () => {
     const uid = (n: number) => `${String(n).padStart(3, '0')}${'u'.repeat(125)}`;
-    const choice = `sell:${Array.from({ length: 255 }, (_, n) => uid(n)).join('+')}`;
+    const choice = `sell:${Array.from({ length: MAX_SELL_UIDS }, (_, n) => uid(n)).join('+')}`;
     expect(choice.length).toBe(MAX_SELL_CHOICE_CHARS);
     expect(run(choice, [event({ choice })])).toHaveLength(1);
     vi.spyOn(console, 'warn').mockImplementation(() => {});

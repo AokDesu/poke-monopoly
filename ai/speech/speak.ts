@@ -264,6 +264,7 @@ export const createSpeaker = ({
       }
       const stop = await before?.();
       if (stop) return { ok: false, reason: stop };
+      const wasKept = quotas.has(gameId);
       quotas.set(gameId, quota);
       reservation?.commit();
       // Counted when it settles, even after the deadline: a late answer's tokens were spent.
@@ -273,6 +274,12 @@ export const createSpeaker = ({
           if (result.ok || result.requestSent !== false) {
             quota.calls += 1;
             quota.inputTokens += result.usage?.inputTokens ?? 0;
+          } else if (!wasKept) {
+            // The client sent nothing (a switch or cap changed since the check, or its own hold
+            // was refused): the game never made a call, so it is not kept, and the idle game whose
+            // place it claimed stays as it was (spec §9, #64).
+            quotas.delete(gameId);
+            if (slot) releaseSlot(slot);
           }
           return result;
         })

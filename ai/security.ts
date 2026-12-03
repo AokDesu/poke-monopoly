@@ -34,12 +34,14 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
 /**
  * One server-wide limit on `/api/ai/*` requests, counted after the same-origin check so another
  * page in the same browser cannot use up the player's allowance. Past it: 429, before any body is
- * read or any brief built. The web app treats a failed request as a fallback.
+ * read or any brief built. The web app treats a failed request as a fallback. `onRefuse` is told of
+ * each refusal, for the route whose decision is then logged from the browser's own report.
  */
 export const apiRateLimit =
-  (window: RequestWindow): MiddlewareHandler =>
+  (window: RequestWindow, onRefuse?: () => void): MiddlewareHandler =>
   async (c, next) => {
     if (!window.take()) {
+      onRefuse?.();
       return c.json({ error: 'rate_limited' }, 429, {
         'Retry-After': String(Math.ceil(SERVER_LIMITS.windowMs / 1000)),
       });

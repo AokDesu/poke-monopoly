@@ -17,6 +17,7 @@ import {
   replyRequestSchema,
   speakRequestSchema,
 } from '../engine/contract/speech.ts';
+import { MAX_REQUEST_BODY_BYTES } from '../engine/contract/schema.ts';
 import { JevAdmission, QuotaBook } from './admission.ts';
 import {
   fallbackAnswer,
@@ -43,7 +44,7 @@ import { loopbackHost, sameOriginJson } from './speech/guard.ts';
 import { createSpeaker, InvalidSpeakRequest, type SpeakerOptions } from './speech/speak.ts';
 
 /** Spec §6 item 2: the endpoint validates payload size before it reads the body. */
-export const MAX_BODY_BYTES = 32 * 1024;
+export const MAX_BODY_BYTES = MAX_REQUEST_BODY_BYTES;
 /** The speech route's request limit; an observation and a few IDs are far smaller. */
 export const MAX_SPEAK_BODY_BYTES = 16 * 1024;
 
@@ -123,15 +124,15 @@ export const createApp = ({
       'Haiku',
     );
   const unmetered: MiddlewareHandler = (_c, next) => next();
-  const limited = apiRateLimit(
+  const apiWindow =
     limits?.apiWindow ??
-      new RequestWindow(
-        SERVER_LIMITS.apiRequestsPerWindow,
-        SERVER_LIMITS.windowMs,
-        monotonicNow,
-        'API',
-      ),
-  );
+    new RequestWindow(
+      SERVER_LIMITS.apiRequestsPerWindow,
+      SERVER_LIMITS.windowMs,
+      monotonicNow,
+      'API',
+    );
+  const limited = apiRateLimit(apiWindow);
   const admission = new JevAdmission({ usage, quotas, window: jevWindow });
   chatReplier ??= createChatReplier({
     usage,
@@ -147,6 +148,8 @@ export const createApp = ({
   const app = new Hono();
   app.use('*', securityHeaders);
   const journal = new DecisionJournal(decisionLog);
+  // A refused /decide proposes nothing; the browser's own backup, once reported, is its one row (§6.8).
+  const limitedDecide = apiRateLimit(apiWindow, () => journal.refused());
   const chats = new ChatLedger();
   const speaker = createSpeaker({
     client: createHaikuClient({ usage, ...(speech?.env && { env: speech.env }) }),
@@ -295,7 +298,7 @@ export const createApp = ({
       sameOriginJson,
       // /fallback asks no provider and /outcome (above) only logs, so the browser can always say
       // what it applied and get the backup answer, even while decisions are being refused.
-      path === '/api/ai/fallback' ? unmetered : limited,
+      path === '/api/ai/fallback' ? unmetered : limitedDecide,
       bodyLimit({
         maxSize: MAX_BODY_BYTES,
         onError: (c) => c.json({ error: 'payload_too_large' }, 413),

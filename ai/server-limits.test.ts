@@ -28,6 +28,9 @@ import {
 import { createFakeJevClient } from './jev/fake.ts';
 import { SpendLedger } from './jev/spend.ts';
 import { RequestWindow } from './jev/window.ts';
+import { PERSONALITIES } from './fallback/index.ts';
+import { Orchestrator } from './orchestrator.ts';
+import { createPolicyRng } from '../sim/policy.ts';
 import { createManipulationGate } from './speech/gate.ts';
 import { MAX_SPEECH_GAMES } from './speech/speak.ts';
 import { CONTENT } from './questions/content.ts';
@@ -889,6 +892,61 @@ describe('Haiku availability is settled before the paid gate', () => {
     }
     now = 60_001;
     expect((await line('honest')).source).toBe('haiku');
+  });
+});
+
+describe('every route asking for a new game has the same quota (spec §9, #64)', () => {
+  test('one quota per unseen ID: whichever route is counted first, the others count against it', () => {
+    const book = new QuotaBook();
+    const decision = book.for('new-game');
+    const chat = book.for('new-game');
+    expect(chat).toBe(decision);
+    chat.reserve('chat:1:1');
+    expect(book.has('new-game')).toBe(true);
+    expect(book.for('new-game')).toBe(decision);
+    expect(decision.requests('chat:1:1')).toBe(1);
+  });
+
+  test('a book keeps no more waiting quotas than it has places, so invented IDs cost bounded memory', () => {
+    const book = new QuotaBook(3);
+    const first = book.for('a');
+    for (const id of ['b', 'c', 'd']) book.for(id);
+    // 'a' is the least recently asked and is no longer shared; it is the same as a new ID again.
+    expect(book.for('a')).not.toBe(first);
+    expect(book.size).toBe(0);
+  });
+
+  test('a first Hard decision whose rollouts overlap an admitted gate check still goes out', async () => {
+    const book = new QuotaBook();
+    const client = jev();
+    let finishRollout!: () => void;
+    const rollout = new Promise<undefined>((done) => (finishRollout = () => done(undefined)));
+    const orchestrator = new Orchestrator({
+      client,
+      gameId: 'new-game',
+      quota: book.for('new-game'),
+      // Gated, and `undefined` plays the decision as Normal once released.
+      outcomes: () => rollout,
+    });
+    const decision = orchestrator.decide({
+      turnKey: '5:1',
+      observation: strategy.observation,
+      legalActions: { enabled: strategy.enabledActions, disabled: [] },
+      facts: {},
+      difficulty: 'hard',
+      personality: PERSONALITIES.greedy,
+      rng: createPolicyRng(1),
+      decisionPoint: 'strategy',
+    });
+    // While the rollouts run, a gate check for the same game is admitted and counted.
+    const admission = new JevAdmission({ usage: () => new SpendLedger(), quotas: book });
+    const admitted = admission.admit('new-game', '5:1');
+    expect('release' in admitted).toBe(true);
+    if ('release' in admitted) admitted.release();
+    finishRollout();
+    const answer = await decision;
+    expect(answer.source).toBe('jev');
+    expect(client.requests).toHaveLength(1);
   });
 });
 

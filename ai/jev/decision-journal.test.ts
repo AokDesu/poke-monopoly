@@ -80,3 +80,67 @@ describe('DecisionJournal (spec §6.8)', () => {
     expect(() => j.applied(ids('t0'), jev)).not.toThrow();
   });
 });
+
+describe('a decision whose /decide was refused (spec §6.8, §9, #64)', () => {
+  const network: JournalAnswer = { choice: 'skip', source: 'fallback', fallbackReason: 'network' };
+
+  test('the backup the browser applied is logged once, however often it is reported', () => {
+    const { records, journal: j } = journal();
+    j.refused();
+    j.applied(ids('t1'), network);
+    j.applied(ids('t1'), network);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      turnKey: 't1',
+      choice: 'skip',
+      fallbackReason: 'network',
+      requestId: null,
+      model: null,
+      probabilities: null,
+    });
+  });
+
+  test('one refusal pays for one row: a second report for another decision logs nothing', () => {
+    const { records, journal: j } = journal();
+    j.refused();
+    j.applied(ids('t1'), network);
+    j.applied(ids('t2'), network);
+    expect(records.map((line) => line.turnKey)).toEqual(['t1']);
+  });
+
+  test('a report with no refusal and no proposal logs nothing, and never borrows a later refusal', () => {
+    const { records, journal: j } = journal();
+    j.applied(ids('t1'), network);
+    j.refused();
+    expect(records).toHaveLength(0);
+  });
+
+  test('a proposal is still preferred: the refusal is kept for the decision that needs it', () => {
+    const { records, journal: j } = journal();
+    j.refused();
+    j.propose(ids('t1'), jev, [event]);
+    j.applied(ids('t1'), jev);
+    j.applied(ids('t2'), network);
+    expect(records.map((line) => [line.turnKey, line.requestId])).toEqual([
+      ['t1', 'req_1'],
+      ['t2', null],
+    ]);
+  });
+
+  test('a timeout still waits for its own proposal, so a refusal elsewhere is not used for it', () => {
+    const { records, journal: j } = journal();
+    j.refused();
+    j.applied(ids('t1'), timeout);
+    expect(records).toHaveLength(0);
+    j.propose(ids('t1'), jev, [event]);
+    expect(records.map((line) => [line.choice, line.fallbackReason])).toEqual([
+      ['skip', 'timeout'],
+    ]);
+  });
+
+  test('without a log it keeps nothing', () => {
+    const j = new DecisionJournal();
+    for (let n = 0; n < 5000; n++) j.refused();
+    expect(() => j.applied(ids('t0'), network)).not.toThrow();
+  });
+});

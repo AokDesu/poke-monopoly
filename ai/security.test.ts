@@ -3,6 +3,7 @@ import { connect, type AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { decisionResponseSchema, type DecisionRequest } from '../engine/contract/decision.ts';
+import type { DecisionRecord } from './jev/decision-log.ts';
 import strategyFixture from '../engine/fixtures/strategy-with-items.json';
 import { fixtureSchema } from '../engine/index.ts';
 import { createApp } from './app.ts';
@@ -157,6 +158,70 @@ describe('the rate limit', () => {
     const fallback = await post('fallback');
     expect(fallback.status).toBe(200);
     expect(decisionResponseSchema.parse(await fallback.json()).source).toBe('fallback');
+  });
+});
+
+describe('a throttled /decide still has its backup logged once (spec §6.8, §9)', () => {
+  const post = (app: ReturnType<typeof createApp>, path: string, body: unknown) =>
+    app.request(`/api/ai/${path}`, {
+      method: 'POST',
+      headers: SAME_ORIGIN,
+      body: JSON.stringify(body),
+    });
+
+  test('the browser applies the backup from /fallback and reports it: one row, not two, not none', async () => {
+    const records: DecisionRecord[] = [];
+    // One /api/ai request in the window: /decide is refused, /fallback and /outcome are not metered.
+    const apiWindow = new RequestWindow(0);
+    const app = createApp({
+      decisionLog: (line) => records.push(line),
+      limits: { apiWindow },
+    });
+    expect((await post(app, 'decide', strategy)).status).toBe(429);
+    const backup = decisionResponseSchema.parse(
+      await (await post(app, 'fallback', strategy)).json(),
+    );
+    expect(backup.source).toBe('fallback');
+    // What the browser reports when its /decide request failed: its backup, reason `network`.
+    const outcome = {
+      gameId: strategy.gameId,
+      seatIndex: strategy.seatIndex,
+      turnKey: strategy.turnKey,
+      stateRevision: strategy.stateRevision,
+      decisionPoint: strategy.decisionPoint,
+      choice: 'choice' in backup ? backup.choice : '',
+      source: 'fallback',
+      fallbackReason: 'network',
+    };
+    expect(records).toHaveLength(0);
+    expect((await post(app, 'outcome', outcome)).status).toBe(204);
+    expect((await post(app, 'outcome', outcome)).status).toBe(204);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      gameId: strategy.gameId,
+      turnKey: strategy.turnKey,
+      decisionPoint: 'strategy',
+      choice: outcome.choice,
+      fallbackReason: 'network',
+      requestId: null,
+    });
+  });
+
+  test('an outcome nobody asked for, with /decide never refused, writes no row', async () => {
+    const records: DecisionRecord[] = [];
+    const app = createApp({ decisionLog: (line) => records.push(line) });
+    await post(app, 'fallback', strategy);
+    await post(app, 'outcome', {
+      gameId: strategy.gameId,
+      seatIndex: strategy.seatIndex,
+      turnKey: strategy.turnKey,
+      stateRevision: strategy.stateRevision,
+      decisionPoint: strategy.decisionPoint,
+      choice: 'skip',
+      source: 'fallback',
+      fallbackReason: 'network',
+    });
+    expect(records).toHaveLength(0);
   });
 });
 

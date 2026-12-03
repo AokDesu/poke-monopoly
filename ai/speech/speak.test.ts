@@ -385,7 +385,7 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
 
   describe('two first replies racing for one idle place (#64)', () => {
     /** A full table with one idle game, `g-0`, and a gate that waits for the test to answer it. */
-    const fullTable = async () => {
+    const fullTable = async (respond?: Parameters<typeof setup>[0]) => {
       let now = 0;
       const verdicts: Array<(verdict: 'clean' | 'manipulation') => void> = [];
       const gate = {
@@ -393,7 +393,7 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
           () => new Promise<'clean' | 'manipulation'>((resolve) => verdicts.push(resolve)),
         ),
       };
-      const table = setup(undefined, { speech: { now: () => now, gate } });
+      const table = setup(respond, { speech: { now: () => now, gate } });
       await table.speak(request({ gameId: 'g-0' }));
       now = 1_000;
       for (let n = 1; n < MAX_SPEECH_GAMES; n++) await table.speak(request({ gameId: `g-${n}` }));
@@ -439,6 +439,30 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
       expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json).toMatchObject({
         fallbackReason: 'call_limit',
       });
+    });
+
+    test('a gated reply that reaches the client but sends no request keeps the idle game', async () => {
+      // The client sends nothing for the new game (its own spend hold is refused after the gate).
+      let sends = true;
+      const notSent: HaikuResult = {
+        ok: false,
+        fallbackReason: 'budget_exceeded',
+        requestSent: false,
+      };
+      const { reply, gate, verdicts, client, speak } = await fullTable((r) =>
+        sends || r.gameId === 'g-0' ? ok(CLEAN) : notSent,
+      );
+      sends = false;
+      const first = reply('first');
+      await vi.waitFor(() => expect(gate.check).toHaveBeenCalledTimes(1));
+      verdicts[0]!('clean');
+      expect((await first).json).toMatchObject({
+        source: 'none',
+        fallbackReason: 'budget_exceeded',
+      });
+      expect(client.requests.at(-1)).toMatchObject({ gameId: 'first' });
+      // The idle game is as it was and still speaks, not retired for a game that never called.
+      expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json.source).toBe('haiku');
     });
 
     test('a refused first reply leaves the idle game live', async () => {
