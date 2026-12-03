@@ -721,6 +721,8 @@ describe('finding 8: every client string is bounded before it reaches the decisi
     ['a choice with a newline', { choice: 'skip\nnext' }],
     ['a choice of 513 characters', { choice: 'a'.repeat(513) }],
     ['a Sell uid with a slash', { choice: undefined, sellUids: ['../etc/passwd'] }],
+    ['a choice and Sell uids together', { sellUids: ['p1'] }],
+    ['neither a choice nor Sell uids', { choice: undefined }],
   ])('%s is a 400 and writes nothing', async (_name, over) => {
     const app = logApp();
     const response = await decide(app, outcome(over), '/api/ai/outcome');
