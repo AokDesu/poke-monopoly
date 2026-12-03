@@ -431,3 +431,127 @@ describe('failures become fallback reasons, each logged once with no tokens spen
     }
   });
 });
+
+describe('spend held while Haiku requests are in flight (spec §9, #64)', () => {
+  /** THB the configured estimate counts for one Haiku request. */
+  const ESTIMATE_THB =
+    ((SPEND_CONFIG.estimatedHaikuInputTokensPerRequest * 0.1 +
+      SPEND_CONFIG.estimatedHaikuOutputTokensPerRequest * 0.5) /
+      1_000_000) *
+    SPEND_CONFIG.thbPerUsd;
+
+  /** A provider that holds every request until the test answers it, so games overlap. */
+  const gated = () => {
+    const open: Array<(response: Response) => void> = [];
+    const fetch = fakeFetch(() => new Promise<Response>((answer) => open.push(answer)));
+    return {
+      fetch,
+      sent: () => open.length,
+      answerAll: (response: () => Response = ok) => open.forEach((answer) => answer(response())),
+    };
+  };
+
+  const clientOver = (ledger: SpendLedger, fetch: typeof globalThis.fetch, config: SpendConfig) =>
+    createHaikuClient({ usage: () => ledger, env: ON, fetch, config });
+
+  const requestFor = (n: number): HaikuRequest => ({ ...REQUEST, gameId: `game-${n}` });
+
+  /** Lets every started request reach the provider. */
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  test('games in flight at once cannot all pass the same remaining Haiku balance', async () => {
+    // Room for two requests and a part of a third: spent + held under the cap lets three out.
+    const config = { ...SPEND_CONFIG, haikuCapThb: ESTIMATE_THB * 2.5 };
+    const ledger = new SpendLedger({ config, warn: () => {} });
+    const provider = gated();
+    const client = clientOver(ledger, provider.fetch, config);
+
+    const results = Array.from({ length: 6 }, (_, n) => client.write(requestFor(n)));
+    await settle();
+    // The refused ones answered at once; the other three are still out, holding their estimates.
+    expect(provider.sent()).toBe(3);
+    expect(ledger.reservedThb('haiku')).toBeCloseTo(ESTIMATE_THB * 3, 10);
+    expect(ledger.spentThb('haiku')).toBe(0);
+
+    provider.answerAll();
+    const settled = await Promise.all(results);
+    expect(settled.filter((r) => r.ok)).toHaveLength(3);
+    expect(settled.filter((r) => !r.ok && r.requestSent === false)).toHaveLength(3);
+    expect(settled.filter((r) => !r.ok && r.requestSent === false)).toEqual(
+      Array(3).fill({ ok: false, fallbackReason: 'budget_exceeded', requestSent: false }),
+    );
+    // Settled against what was billed: the hold is gone and the spend is the measured one.
+    expect(ledger.reservedThb()).toBe(0);
+    expect(ledger.spentThb('haiku')).toBeCloseTo(
+      ((3 * (1200 * 0.1 + 12 * 0.5)) / 1_000_000) * SPEND_CONFIG.thbPerUsd,
+      10,
+    );
+  });
+
+  test('Haiku in flight with Jev holds shares the total cap: they cannot all pass it together', async () => {
+    // The total cap has room for about two requests; one Jev request is already out holding its estimate.
+    const config = { ...SPEND_CONFIG, totalCapThb: ESTIMATE_THB * 2.2 };
+    const ledger = new SpendLedger({ config, warn: () => {} });
+    const jevHold = ledger.reserve('jev');
+    expect(jevHold).not.toBeNull();
+    const provider = gated();
+    const client = clientOver(ledger, provider.fetch, config);
+
+    const results = Array.from({ length: 5 }, (_, n) => client.write(requestFor(n)));
+    await settle();
+    // One Jev hold (about 0.7 of a Haiku estimate) plus Haiku holds: two Haiku requests pass.
+    expect(provider.sent()).toBe(2);
+    // The Jev side is held back too while the Haiku requests are out.
+    expect(ledger.reserve('jev')).toBeNull();
+    expect(ledger.budgetExceeded('jev')).toBe(true);
+
+    provider.answerAll();
+    const settled = await Promise.all(results);
+    expect(settled.filter((r) => r.ok)).toHaveLength(2);
+    expect(settled.filter((r) => !r.ok && r.requestSent === false)).toHaveLength(3);
+    jevHold!();
+    expect(ledger.reservedThb()).toBe(0);
+  });
+
+  test('the hold is released when a request fails, times out, or never goes out', async () => {
+    const config = { ...SPEND_CONFIG, haikuCapThb: ESTIMATE_THB * 1.5 };
+    const ledger = new SpendLedger({ config, warn: () => {} });
+    const down = createHaikuClient({
+      usage: () => ledger,
+      env: ON,
+      fetch: fakeFetch(() => {
+        throw new Error('offline');
+      }),
+      config,
+    });
+    // One at a time, a failing provider never leaves a hold behind, however many fail.
+    for (let n = 0; n < 5; n += 1) {
+      expect(await down.write(requestFor(n))).toMatchObject({
+        ok: false,
+        fallbackReason: 'network',
+      });
+      expect(ledger.reservedThb()).toBe(0);
+    }
+    // A request refused before it went out holds nothing either.
+    const off = createHaikuClient({ usage: () => ledger, env: {}, fetch: fakeFetch(ok), config });
+    expect(await off.write(REQUEST)).toMatchObject({ fallbackReason: 'disabled' });
+    expect(ledger.reservedThb()).toBe(0);
+  });
+
+  test('a recorder that cannot hold a request is only checked, as before', async () => {
+    const calls: string[] = [];
+    const client = createHaikuClient({
+      usage: () => ({
+        budgetExceeded: (provider) => {
+          calls.push(`check:${provider}`);
+          return false;
+        },
+        record: () => {},
+      }),
+      env: ON,
+      fetch: fakeFetch(ok),
+    });
+    expect(await client.write(REQUEST)).toMatchObject({ ok: true });
+    expect(calls).toEqual(['check:haiku']);
+  });
+});
