@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   aiStatusSchema,
+  decisionOutcomeSchema,
   decisionResponseSchema,
   type DecisionRequest,
 } from '../engine/contract/decision.ts';
@@ -764,6 +765,21 @@ describe('finding 8: every client string is bounded before it reaches the decisi
     });
     expect(JSON.stringify(oversized).length).toBeGreaterThan(MAX_BODY_BYTES);
     expect((await decide(app, oversized, '/api/ai/outcome')).status).toBe(413);
+  });
+
+  test('an outcome of exactly 246 Pokémon is accepted and 247 is refused by sellUids', () => {
+    // The value is pinned: it is derived from the 32 KiB HTTP limit and 128-character IDs, not a §9 number.
+    expect(MAX_SELL_UIDS).toBe(246);
+    const sellUids = (count: number) => Array.from({ length: count }, (_, n) => `p${n}`);
+    expect(
+      decisionOutcomeSchema.safeParse(outcome({ choice: undefined, sellUids: sellUids(246) }))
+        .success,
+    ).toBe(true);
+    const over = decisionOutcomeSchema.safeParse(
+      outcome({ choice: undefined, sellUids: sellUids(247) }),
+    );
+    expect(over.success).toBe(false);
+    expect(over.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['sellUids']);
   });
 
   test('the same IDs are refused on every route that takes them', async () => {
