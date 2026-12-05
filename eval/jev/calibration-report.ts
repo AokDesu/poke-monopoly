@@ -24,6 +24,8 @@ export interface CalibrationBucket {
   n: number;
   correct: number;
   meanConfidence: number | undefined;
+  /** Rows in the bucket per decision point (the fixture's tag), to show the mix is uneven. */
+  decisionPoints: Record<string, number>;
 }
 
 export interface SeparationGroup {
@@ -103,6 +105,12 @@ const sameSets = (sets: readonly Record<string, string[]>[]): boolean =>
     ),
   ).size === 1;
 
+const countBy = (values: readonly string[]): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : 1)));
+};
+
 /** Builds both tables from the replayed rows and the fixtures they came from. Pure. */
 export const buildReport = (rows: readonly EvalRow[], fixtures: readonly Fixture[]): Report => {
   const synthetic = new Set(fixtures.filter((fixture) => fixture.synthetic).map(({ id }) => id));
@@ -112,6 +120,9 @@ export const buildReport = (rows: readonly EvalRow[], fixtures: readonly Fixture
   // confidence floor and fallback). Noul answers carry no confidence, and a last-Sell-Phase row is
   // the applied sale, not a Jev answer, so neither counts here.
   const calibrationRows = recordedRows.filter((row) => row.confidence !== undefined && !row.rule);
+  const decisionPointOf = new Map(
+    fixtures.map((fixture) => [fixture.id, fixture.tags.decisionPoint as string]),
+  );
   const buckets: CalibrationBucket[] = BUCKET_EDGES.slice(0, -1).map((low, index) => {
     const inBucket = calibrationRows.filter((row) => bucketOf(row.confidence!) === index);
     return {
@@ -122,6 +133,7 @@ export const buildReport = (rows: readonly EvalRow[], fixtures: readonly Fixture
       meanConfidence: inBucket.length
         ? inBucket.reduce((sum, row) => sum + row.confidence!, 0) / inBucket.length
         : undefined,
+      decisionPoints: countBy(inBucket.map((row) => decisionPointOf.get(row.fixture) ?? 'unknown')),
     };
   });
 
@@ -261,6 +273,19 @@ const separationRow = (label: string, group: SeparationGroup) => {
 export const formatReport = (report: Report): string => {
   const smallBuckets = report.buckets.filter((bucket) => bucket.n < MIN_N);
   const enoughBuckets = report.buckets.length - smallBuckets.length;
+  const decisionPoints = [
+    ...new Set(report.buckets.flatMap((bucket) => Object.keys(bucket.decisionPoints))),
+  ].sort();
+  const absent = report.buckets
+    .filter((bucket) => bucket.n > 0)
+    .map((bucket) => {
+      const missing = decisionPoints.filter((point) => !bucket.decisionPoints[point]);
+      return missing.length
+        ? `the ${range(bucket.low, bucket.high, bucket === report.buckets.at(-1))} bucket has no ${missing.join(', ')} rows`
+        : '';
+    })
+    .filter(Boolean)
+    .join('; ');
   const all: SeparationGroup = {
     scenarios: [...report.split.scenarios, ...report.control.scenarios].sort(),
     answerDiffers: [...report.split.answerDiffers, ...report.control.answerDiffers],
@@ -302,7 +327,16 @@ export const formatReport = (report: Report): string => {
     '',
     `Rows counted: ${report.calibrationRows}, from ${report.calibrationFixtures} fixtures. Left out: ${report.excluded.noul} Noul rows (Sell answers, which carry no confidence) and ${report.excluded.rule} rows scored from the applied last-Sell-Phase sale (Jev is not asked there, spec §5.6).`,
     '',
-    `**What this supports.** ${enoughBuckets} of ${report.buckets.length} buckets have at least ${MIN_N} rows${smallBuckets.length ? `; the flagged ones are ${smallBuckets.map((bucket) => `${bucket.low.toFixed(1)} to ${bucket.high.toFixed(1)} (n=${bucket.n})`).join(', ')}` : ''}. ${enoughBuckets === 0 ? 'No bucket is big enough, so the table is a description of this recording and makes no claim about whether Jev is calibrated.' : "The buckets that are big enough describe this recording only, and a share correct is compared with that bucket's mean confidence, not read as a calibration curve for Jev in general."} Every bucket mixes decision points (Strategy, Encounter, Deal, Promise, PvP, Ability window, Reward) and four personalities, and the acceptable sets are judgements. Read together with the interval, a share correct here does not show that a higher confidence means a better answer.`,
+    '### Decision points in each bucket',
+    '',
+    `|Confidence|${decisionPoints.join('|')}|`,
+    `|---|${decisionPoints.map(() => '---').join('|')}|`,
+    ...report.buckets.map(
+      (bucket, index) =>
+        `|${range(bucket.low, bucket.high, index === report.buckets.length - 1)}|${decisionPoints.map((point) => bucket.decisionPoints[point] ?? 0).join('|')}|`,
+    ),
+    '',
+    `**What this supports.** ${enoughBuckets} of ${report.buckets.length} buckets have at least ${MIN_N} rows${smallBuckets.length ? `; the flagged ones are ${smallBuckets.map((bucket) => `${bucket.low.toFixed(1)} to ${bucket.high.toFixed(1)} (n=${bucket.n})`).join(', ')}` : ''}. ${enoughBuckets === 0 ? 'No bucket is big enough, so the table is a description of this recording and makes no claim about whether Jev is calibrated.' : "The buckets that are big enough describe this recording only, and a share correct is compared with that bucket's mean confidence, not read as a calibration curve for Jev in general."} The decision points and the four personalities are mixed across the buckets and not evenly: the table above counts the rows of each decision point per bucket, and a decision point can be missing from a bucket${absent ? ` (${absent})` : ''}. The acceptable sets are judgements. Read together with the interval, a share correct here does not show that a higher confidence means a better answer.`,
     '',
     '## Personality separation',
     '',

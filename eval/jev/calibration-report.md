@@ -26,7 +26,17 @@ Each row is one recorded Choice answer: its own reported confidence, and whether
 
 Rows counted: 112, from 112 fixtures. Left out: 44 Noul rows (Sell answers, which carry no confidence) and 12 rows scored from the applied last-Sell-Phase sale (Jev is not asked there, spec §5.6).
 
-**What this supports.** 2 of 5 buckets have at least 20 rows; the flagged ones are 0.0 to 0.2 (n=10), 0.2 to 0.4 (n=14), 0.4 to 0.6 (n=19). The buckets that are big enough describe this recording only, and a share correct is compared with that bucket's mean confidence, not read as a calibration curve for Jev in general. Every bucket mixes decision points (Strategy, Encounter, Deal, Promise, PvP, Ability window, Reward) and four personalities, and the acceptable sets are judgements. Read together with the interval, a share correct here does not show that a higher confidence means a better answer.
+### Decision points in each bucket
+
+| Confidence | ability_window | deal_response | encounter | promise_response | pvp_response | reward | strategy |
+| ---------- | -------------- | ------------- | --------- | ---------------- | ------------ | ------ | -------- |
+| [0.0, 0.2) | 2              | 5             | 1         | 0                | 1            | 0      | 1        |
+| [0.2, 0.4) | 1              | 5             | 5         | 1                | 1            | 0      | 1        |
+| [0.4, 0.6) | 3              | 6             | 4         | 1                | 0            | 1      | 4        |
+| [0.6, 0.8) | 3              | 3             | 8         | 3                | 1            | 3      | 4        |
+| [0.8, 1.0] | 3              | 1             | 0         | 11               | 9            | 4      | 16       |
+
+**What this supports.** 2 of 5 buckets have at least 20 rows; the flagged ones are 0.0 to 0.2 (n=10), 0.2 to 0.4 (n=14), 0.4 to 0.6 (n=19). The buckets that are big enough describe this recording only, and a share correct is compared with that bucket's mean confidence, not read as a calibration curve for Jev in general. The decision points and the four personalities are mixed across the buckets and not evenly: the table above counts the rows of each decision point per bucket, and a decision point can be missing from a bucket (the [0.0, 0.2) bucket has no promise_response, reward rows; the [0.2, 0.4) bucket has no reward rows; the [0.4, 0.6) bucket has no pvp_response rows; the [0.8, 1.0] bucket has no encounter rows). The acceptable sets are judgements. Read together with the interval, a share correct here does not show that a higher confidence means a better answer.
 
 ## Personality separation
 

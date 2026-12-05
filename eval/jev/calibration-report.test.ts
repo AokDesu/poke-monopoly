@@ -43,7 +43,11 @@ test('the committed report is what the offline script writes, counts only record
     [],
   );
   expect(report.buckets.map((bucket) => bucket.n)).toEqual([0, 0, 0, 0, 1]);
-  expect(report.buckets[4]).toMatchObject({ correct: 0, meanConfidence: 0.9 });
+  expect(report.buckets[4]).toMatchObject({
+    correct: 0,
+    meanConfidence: 0.9,
+    decisionPoints: { unknown: 1 },
+  });
   expect(report.excluded).toEqual({ noul: 1, rule: 1, synthetic: 1 });
 
   // The committed fixtures are all recorded, and a bucket below the minimum n is flagged.
