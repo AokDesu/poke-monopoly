@@ -2,13 +2,13 @@
 
 Spec: §8 (Human layer), §9 (no personal data), §10 C5.
 
-The protocol is [`../PROTOCOL.md`](../PROTOCOL.md). This folder holds only what the round produces: the filled sheets and the build record below. The round code, seed range and fixed setup are written in the protocol (sections 2 and 3), not here, so there is one place to change them.
+The protocol is [`../PROTOCOL.md`](../PROTOCOL.md). This folder holds the round's build record, [host sheet](host-sheet.md) and any completed session sheets. The protocol (sections 2 and 3) defines the round code, seed range and fixed setup.
 
 | Item | Value |
 |---|---|
 | Round code | `P5`, so codes read `P5-A01` (protocol section 2) |
 | Seeds | `5000 + 100 × host + session`: 5101 to 5399; dry runs use 5001 (protocol section 3, step 2) |
-| Setup | One human, Greedy and Cautious rivals, Quick, Normal (protocol section 3, step 4; needs issue #226 merged) |
+| Setup | One human, Greedy and Cautious rivals, Quick, Normal (protocol section 3, step 4) |
 | Sheets | `session-sheet-A.csv`, `session-sheet-B.csv`, `session-sheet-C.csv`, one per facilitator |
 
 ## Game length is not comparable with G1
@@ -28,10 +28,10 @@ Use your own stream letter in the file name. The template `docs/playtest/session
 
 ## Build record
 
-Fill this in at the build check, before the first session, and change it only with a new commit and a new row. It says what the participants could meet, so every sheet's `build_commit` can be read against it. Write what is merged, not what is planned. No names.
+Every P5 session uses `d5352102c6792814c097032d3feb499bdb641694`, even if `main` advances. This row records what the pinned build contains and the voice setting of the offline build check. Use `d535210` as `build_commit` in any session sheet.
 
 | Date | Commit (7 characters) | Social window | Presets | Abilities | PvP and Gym | Event cards | Deal Cards | Promises | Greedy and Cautious both playable | Voice (AI-written speech) offered |
 |---|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | | |
+| 2026-12-05 | `d535210` | yes | yes | yes | yes | yes | yes | yes | yes | no |
 
-Use `yes` or `no` in each cell. "Social window" is the topic buttons (pull request #212), "Presets" is pull request #213, "Abilities" is #209, "PvP and Gym" is #210, "Event cards" is #211, and "Greedy and Cautious both playable" is issue #226. "Voice" is yes only if the machine that serves the sessions has AI-written speech on (protocol section 3, step 6).
+The pinned build includes the redesign, local multiplayer setup, How to play, Deal Cards, and the #140 acceptance fixes. "Voice" is `no` for the keyless build check, not a limit of this commit. The [host sheet](host-sheet.md) enables AI-written speech for live play; check its actual status on the host before each session (protocol section 3, step 6).
