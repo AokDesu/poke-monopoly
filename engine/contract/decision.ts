@@ -5,6 +5,7 @@ import {
   gameIdSchema,
   instanceIdSchema,
   legalActionSchema,
+  MAX_SELL_UIDS,
   observationSchema,
   turnKeySchema,
 } from './schema.ts';
@@ -329,14 +330,41 @@ const outcomeBase = {
   source: z.enum(['jev', 'fallback']),
   fallbackReason: decisionFallbackReasonSchema.optional(),
 };
+/**
+ * One object that holds either answer, not a union of two shapes: a union whose branches both fail
+ * reports one root-level `invalid_union` issue (zod 4.6.7), so an over-long `sellUids` would be
+ * refused with an empty path. Here each limit is its own field's check and names its field; the
+ * parsed outcome is still the one shape or the other.
+ */
 export const decisionOutcomeSchema = z
-  .union([
-    z.strictObject({ choice: actionIdSchema, ...outcomeBase }),
-    z.strictObject({ sellUids: z.array(instanceIdSchema).max(255), ...outcomeBase }),
-  ])
+  .strictObject({
+    choice: actionIdSchema.optional(),
+    sellUids: z.array(instanceIdSchema).max(MAX_SELL_UIDS).optional(),
+    ...outcomeBase,
+  })
+  .refine((outcome) => (outcome.choice === undefined) !== (outcome.sellUids === undefined), {
+    message: 'Exactly one of choice and sellUids',
+    path: ['choice'],
+  })
   .refine((outcome) => (outcome.source === 'fallback') === (outcome.fallbackReason !== undefined), {
     message: 'A fallback names its reason; a Jev answer has none',
-  });
+  })
+  .transform(({ choice, sellUids, ...base }) =>
+    choice !== undefined ? { choice, ...base } : { sellUids: sellUids!, ...base },
+  );
+
+/**
+ * The identifiers of a `/decide` request the server refused (429), read from its body so the
+ * refusal is kept for that game's decision and no other (spec §6.8). Only these fields are read,
+ * with the same limits as an outcome's; anything else the body holds is dropped, never kept.
+ */
+export const refusedDecisionSchema = z.object({
+  gameId: outcomeBase.gameId,
+  seatIndex: outcomeBase.seatIndex,
+  turnKey: outcomeBase.turnKey,
+  stateRevision: outcomeBase.stateRevision,
+  decisionPoint: outcomeBase.decisionPoint,
+});
 
 const statusReason = z.enum(['disabled', 'budget_exceeded', 'missing_key']);
 

@@ -664,13 +664,20 @@ Spec: §4.2 social window, §4.4 attack counting, §4.8 evidence only, §5.2/5.3
   records a declined PvP and a hostile item for all 12 ordered pairs: declarations are public,
   hostile item attempts reach only user and target.
 
-Not yet integrated (Streams B/C): the decision wire schema (`engine/contract/decision.ts`) still
-accepts only `strategy`, `encounter` and `sell`; Jev Strategy and Encounter questions filter out
-`declare_pvp` and `activate_ability`; the fallback policy scores both −1 in Strategy and scores
-other new points evenly. The browser gives the human's PvP and Gym decisions their own panels
-(issue #135, [Battle preview](#battle-preview-issue-135)) and lists the other new points
-(Porygon's move and catch rerolls) in a generic panel, and for an AI seat takes the engine's first
-listed choice, logged as a fallback with reason
+Server-routed (#296, #308): the decision wire schema (`engine/contract/decision.ts`) accepts
+`pvp_response`, `ability_window` and `reward`, and the browser asks the server for an AI seat at
+each of them (spec §5.3, §4.4, §4.7), at that seat's own decision point whatever the active seat.
+The request carries the engine's own `battlePreview` chances for a PvP response and a battle
+Ability window (none for a reward or a Pickpocket reaction). A service failure, a deadline or an
+answer the engine does not list uses the server's fallback policy, never the engine's first
+listed choice.
+
+Not yet integrated (Streams B/C): Jev Strategy and Encounter questions filter out `declare_pvp`
+and `activate_ability`; the fallback policy scores both −1 in Strategy. The browser gives the
+human's PvP and Gym decisions their own panels (issue #135, [Battle
+preview](#battle-preview-issue-135)) and lists the other new points (Porygon's move and catch
+rerolls) in a generic panel. For an AI seat at the Gym entry and at a reroll there is still no
+question, so the browser takes the engine's first listed choice, logged as a fallback with reason
 `unsupported_decision_point`. The Shop still offers only Lucky Egg, Repel and Pickpocket (§4.6 C2
 scope), so Battle Ticket and bought Price Shields or Sticky Webs are not yet reachable in play.
 

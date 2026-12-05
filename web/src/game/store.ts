@@ -48,6 +48,7 @@ import {
 } from '../../../engine/index.ts';
 import { ChatReplyError, type ChatReplyRequest, type SavedChatWords } from './chat.ts';
 import { reportOutcome, requestOpponent, type AiDecision } from './ai.ts';
+import { wireBattleFacts } from './battleFacts.ts';
 import { demoChoiceOf } from './demoChoice.ts';
 import { sameTerms } from './deals.ts';
 import {
@@ -104,6 +105,11 @@ export interface SeatFeedEntry {
   };
   readonly record: SeatActionRecord;
   readonly decision?: AiDecision;
+  /**
+   * The seat that answered when `decision` is set: the engine's decision owner, which is not the active
+   * seat for a PvP response, an Ability window or a reward (§4.4). Credit a decision to this seat.
+   */
+  readonly decidedBy?: number;
   readonly lineContext?: { pokemonSpeciesId?: string; coins?: number; targetSeatIndex?: number };
 }
 
@@ -626,6 +632,9 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
         ...feed,
         ...records.flatMap((record): SeatFeedEntry[] => {
           const visible = recordFor(before, record, seatIndex, shown);
+          const decider = players.find(
+            (player) => player.actorId === record.action.actorId,
+          )?.seatIndex;
           // A chat between two other seats is absent from this seat's feed (spec §4.8).
           if (!visible) return [];
           shown++;
@@ -647,6 +656,7 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
               record: visible,
               ...(decision && {
                 decision,
+                ...(decider !== undefined && { decidedBy: decider }),
                 lineContext: {
                   ...(pokemon && { pokemonSpeciesId: pokemon.speciesId }),
                   ...(sale?.kind === 'coin_transfer' && { coins: sale.amount }),
@@ -866,24 +876,34 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
       }
       const enabledActions = legalActions(state, seatIndex).enabled;
       if (enabledActions.length <= 1) return false;
-      // A Deal Card question (§4.8) and a promise question are each asked of their responder at their own
-      // decision point, whatever phase the human's turn is in; the engine's pending record says so, not the phase.
+      // A Deal Card question (§4.8), a promise question and a battle decision (§4.4: a PvP response, an
+      // Ability window or a reward) are each asked of their own seat at their own decision point, whatever
+      // phase the human's turn is in; the engine's pending record and decision point say so, not the phase.
       const dealQuestion = state.pendingResponse?.kind === 'deal';
       const promiseQuestion = state.pendingResponse?.kind === 'promise_offer';
-      const decisionPoint = dealQuestion
+      const enginePoint = decisionPoint(state);
+      const battlePoint =
+        enginePoint === 'pvp_response' ||
+        enginePoint === 'ability_window' ||
+        enginePoint === 'reward'
+          ? enginePoint
+          : undefined;
+      const asked = dealQuestion
         ? 'deal_response'
         : promiseQuestion
           ? 'promise_response'
-          : state.phase.kind;
+          : (battlePoint ?? state.phase.kind);
       if (
         !dealQuestion &&
         !promiseQuestion &&
+        !battlePoint &&
         (state.pendingPickpocket ||
-          !['strategy', 'encounter', 'sell', 'shop'].includes(decisionPoint) ||
+          !['strategy', 'encounter', 'sell', 'shop'].includes(asked) ||
           (state.phase.kind === 'encounter' && state.phase.catchRoll))
       ) {
-        // Temporary #55 boundary: the decision API has no Gym, battle, Ability-window or reroll
-        // questions yet (Stream B). Take the engine's first listed choice so play continues.
+        // Temporary #55 boundary: the decision API has no Gym entry or reroll questions yet (Stream B).
+        // Take the engine's first listed choice so play continues. The PvP response, Ability window and
+        // reward are no longer here: they are asked of the server below (§5.3, §4.4).
         const choice = enabledActions[0]!;
         const actorId = state.players.find((player) => player.seatIndex === seatIndex)!.actorId;
         const result = submit({ actorId, kind: choice.kind, payload: choice.payload } as Command, {
@@ -898,10 +918,17 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
       const ids = {
         gameId: gameToken,
         seatIndex,
-        decisionPoint,
+        decisionPoint: asked,
         stateRevision: observation.public.stateRevision,
         turnKey: `${state.globalTurnNo}:${seatIndex}`,
       };
+      // The engine's own chances for a PvP response and a battle Ability window (§4.4, §5.3); a reward and a
+      // private Pickpocket reaction have no battle to price. Without them the server's fallback answers.
+      const preview =
+        asked === 'pvp_response' ||
+        (asked === 'ability_window' && !observation.own.pickpocketReaction)
+          ? battlePreview(state, seatIndex)
+          : null;
       // Demo can show private options only in a one-person game (§1). Deal answers stay private (§4.8).
       const viewerSeat = soleHuman(state);
       const keepDemo = demo() && viewerSeat !== undefined && !dealQuestion;
@@ -911,18 +938,20 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
           observation,
           enabledActions,
           facts:
-            decisionPoint === 'encounter'
+            asked === 'encounter'
               ? { catchOdds: oddsForAllBalls(state, seatIndex) }
-              : decisionPoint === 'sell'
+              : asked === 'sell'
                 ? { sell: saleFacts(state, seatIndex) }
-                : {},
+                : preview
+                  ? { battle: wireBattleFacts(preview) }
+                  : {},
           difficulty: settings?.difficulty ?? 'normal',
           personalityId: settings?.personality ?? 'greedy',
         }),
         signal,
         (pick) => {
           if ('choice' in pick) return enabledActions.some((entry) => entry.id === pick.choice);
-          if (decisionPoint !== 'sell' || new Set(pick.sellUids).size !== pick.sellUids.length)
+          if (asked !== 'sell' || new Set(pick.sellUids).size !== pick.sellUids.length)
             return false;
           const sellable = enabledActions.flatMap((entry) =>
             entry.kind === 'sell' ? entry.payload.pokemonInstanceIds : [],
@@ -956,7 +985,7 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
           ? demoChoiceOf({
               answer,
               detail: answer.detail,
-              decisionPoint,
+              decisionPoint: asked,
               enabledActions,
               observation,
               viewerSeat,
@@ -987,7 +1016,7 @@ export function createGameStore({ demo = () => false }: { demo?: () => boolean }
           dialogueEvents,
         );
       } else if (
-        decisionPoint === 'sell' &&
+        asked === 'sell' &&
         'sellUids' in answer &&
         Array.isArray(answer.sellUids) &&
         answer.sellUids.every((id: unknown) => typeof id === 'string')

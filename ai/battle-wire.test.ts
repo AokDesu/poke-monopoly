@@ -8,12 +8,15 @@ import {
 import { BATTLE_SCENARIOS } from '../eval/jev/battle-scenarios.ts';
 import { wireBattleFacts } from './battle.ts';
 import { createApp } from './app.ts';
+import type { Decider } from './decider.ts';
+import type { DecisionRecord } from './jev/decision-log.ts';
 import { createFakeJevClient } from './jev/fake.ts';
 import { PINNED_JEV_MODEL, type JevAnswer, type JevRequest, type JevResult } from './jev/client.ts';
 import { SpendLedger } from './jev/spend.ts';
+import { RequestWindow } from './jev/window.ts';
 
-// Spec §4.4, §5.3, §6 item 2: the wire for the battle decision points (issue #56, C3). The browser
-// does not send them yet; these tests post what it will, with a fake client and no network.
+// Spec §4.4, §5.3, §6 item 2: the wire for the battle decision points (issue #56, C3; the browser sends
+// them since #308). These tests post what it sends, with a fake client and no network.
 
 const SAME_ORIGIN = {
   host: 'localhost:5173',
@@ -30,7 +33,11 @@ afterEach(() => vi.unstubAllEnvs());
 const stateOf = (id: string): GameState => BATTLE_SCENARIOS.find((s) => s.id === id)!.build().state;
 
 /** The request a browser would send for seat 0, from the engine's observation and preview alone. */
-const wireRequest = (id: string, battle = true): DecisionRequest => {
+const wireRequest = (
+  id: string,
+  battle = true,
+  personalityId: DecisionRequest['personalityId'] = 'aggressive',
+): DecisionRequest => {
   const state = stateOf(id);
   const observation = observe(state, 0);
   const preview = battle ? battlePreview(state, 0) : null;
@@ -48,7 +55,7 @@ const wireRequest = (id: string, battle = true): DecisionRequest => {
     enabledActions: legalActions(state, 0).enabled,
     facts: preview && point !== 'reward' ? { battle: wireBattleFacts(preview) } : {},
     difficulty: 'normal',
-    personalityId: 'aggressive',
+    personalityId,
     turnKey: '5:0',
   };
 };
@@ -195,5 +202,96 @@ describe('POST /api/ai/decide for the battle points', () => {
     const body = decisionResponseSchema.parse(await response.json());
     expect(body).toMatchObject({ source: 'fallback', fallbackReason: 'missing_facts' });
     expect(fake.requests).toHaveLength(0);
+  });
+});
+
+describe('a thrown or invalid decision answers by the fallback policy, never the first listed action (spec §3.1, #308)', () => {
+  const cautious = () => wireRequest('cautious-pvp-response-underdog', true, 'cautious');
+  const post = async (decider: Decider) => {
+    const app = createApp({ usage: () => new SpendLedger(), decider });
+    const send = (path: string) =>
+      app.request(path, { method: 'POST', headers: SAME_ORIGIN, body: JSON.stringify(cautious()) });
+    return { decide: await send('/api/ai/decide'), fallback: await send('/api/ai/fallback') };
+  };
+
+  test('the cautious underdog is listed Accept first and its policy declines', async () => {
+    const request = cautious();
+    expect(request.enabledActions[0]!.id).toBe('accept-pvp');
+    const { fallback } = await post(async () => ({ choice: 'accept-pvp', source: 'jev' }));
+    expect(decisionResponseSchema.parse(await fallback.json())).toMatchObject({
+      choice: 'decline-pvp',
+      source: 'fallback',
+    });
+  });
+
+  test.each([
+    ['a decider that throws', 'decider_error', () => Promise.reject(new Error('boom'))],
+    [
+      'an answer that is not an option',
+      'not_an_option',
+      () => Promise.resolve({ choice: 'buy:everything', source: 'jev' as const }),
+    ],
+  ])('%s: Decline is applied, not Accept', async (_name, reason, decider) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { decide, fallback } = await post(decider);
+    expect(decide.status).toBe(200);
+    expect(decisionResponseSchema.parse(await decide.json())).toMatchObject({
+      choice: 'decline-pvp',
+      source: 'fallback',
+      fallbackReason: reason,
+    });
+    // The same answer as the browser's own deadline fallback.
+    expect(await fallback.json()).toMatchObject({ choice: 'decline-pvp' });
+  });
+});
+
+describe('a throttled /decide for a routed battle point keeps one backup row for its own game and decision (spec §6.8, §9, #64, #308)', () => {
+  test.each([
+    ['pvp_response', 'cautious-pvp-response-underdog', 'decline-pvp'],
+    ['ability_window', 'aggressive-window-defender-underdog', undefined],
+    ['reward', 'aggressive-reward-gym-won', undefined],
+  ])('%s', async (point, id, declined) => {
+    const records: DecisionRecord[] = [];
+    const app = createApp({
+      usage: () => new SpendLedger(),
+      decisionLog: (line) => records.push(line),
+      limits: { apiWindow: new RequestWindow(0) },
+    });
+    const request = wireRequest(id, true, point === 'pvp_response' ? 'cautious' : 'aggressive');
+    expect(request.decisionPoint).toBe(point);
+    const send = (path: string, body: unknown) =>
+      app.request(`/api/ai/${path}`, {
+        method: 'POST',
+        headers: SAME_ORIGIN,
+        body: JSON.stringify(body),
+      });
+    expect((await send('decide', request)).status).toBe(429);
+    // The browser applies the fallback policy's answer over the engine's options, then reports it.
+    const backup = decisionResponseSchema.parse(await (await send('fallback', request)).json());
+    expect(backup.source).toBe('fallback');
+    const choice = 'choice' in backup ? backup.choice : '';
+    expect(request.enabledActions.map((action) => action.id)).toContain(choice);
+    if (declined) expect(choice).toBe(declined);
+    const outcome = {
+      gameId: request.gameId,
+      seatIndex: request.seatIndex,
+      turnKey: request.turnKey,
+      stateRevision: request.stateRevision,
+      decisionPoint: point,
+      choice,
+      source: 'fallback',
+      fallbackReason: 'network',
+    };
+    expect((await send('outcome', outcome)).status).toBe(204);
+    expect((await send('outcome', outcome)).status).toBe(204);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      gameId: request.gameId,
+      turnKey: request.turnKey,
+      decisionPoint: point,
+      choice,
+      fallbackReason: 'network',
+      requestId: null,
+    });
   });
 });

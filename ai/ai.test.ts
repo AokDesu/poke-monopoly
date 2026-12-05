@@ -493,18 +493,19 @@ describe('POST /api/ai/decide', () => {
     const app = testApp({
       decider: answering({ choice: 'buy:everything', source: 'jev' }),
     });
+    // The fallback policy decides, never the first listed action.
     expect(await (await decide(strategy, app)).json()).toMatchObject({
-      choice: 'use-item:item-0',
+      choice: policyChoice(strategy),
       source: 'fallback',
       fallbackReason: 'not_an_option',
     });
+    expect(policyChoice(strategy)).not.toBe(strategy.enabledActions[0]!.id);
     const seller = testApp({
       decider: answering({ sellUids: ['pokemon-1'], source: 'jev' }),
     });
-    expect(await (await decide(sell, seller)).json()).toMatchObject({
-      sellUids: ['pokemon-0'],
-      fallbackReason: 'not_an_option',
-    });
+    const sold = await (await decide(sell, seller)).json();
+    expect(sold).toMatchObject({ source: 'fallback', fallbackReason: 'not_an_option' });
+    expect(Array.isArray(sold.sellUids)).toBe(true);
   });
 
   test('a Jev answer among the options is returned without a fallback reason', async () => {
@@ -537,7 +538,12 @@ describe('POST /api/ai/decide', () => {
     });
     const response = await decide(strategy, app);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ fallbackReason: 'decider_error' });
+    expect(await response.json()).toMatchObject({
+      choice: policyChoice(strategy),
+      source: 'fallback',
+      fallbackReason: 'decider_error',
+    });
+    expect(policyChoice(strategy)).not.toBe(strategy.enabledActions[0]!.id);
   });
 });
 

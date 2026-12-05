@@ -12,6 +12,8 @@ export const SERVER_LIMITS = Object.freeze({
   jevRequestsPerWindow: 300,
   /** Haiku calls per window, all games. */
   haikuCallsPerWindow: 60,
+  /** Every `/api/ai/*` request that passes the same-origin check, per window, all routes (#64). */
+  apiRequestsPerWindow: 1_200,
 });
 
 /** Milliseconds on a clock that a wall-clock correction (NTP, a manual change) cannot move, so a window is never shortened or stretched. */
@@ -21,16 +23,23 @@ export const monotonicNow = (): number => performance.now();
  * A place held in a `RequestWindow` for one request. It counts against the window from `reserve`,
  * but takes its timestamp only at `commit`, the moment the request actually goes out; `release`
  * gives it back if the request never does. Each is settled once: a second call does nothing, and
- * one reservation never frees or commits another's.
+ * one reservation never frees or commits another's. A request whose client then reports that it
+ * sent nothing is `refund`ed: its own committed time leaves the window, and no other request's.
  */
 export interface WindowReservation {
   commit(): void;
   release(): void;
+  refund(): void;
+}
+
+/** One request counted at its send time; the object is the reservation's own handle on it. */
+interface Sent {
+  at: number;
 }
 
 /** At most `max` requests in any `windowMs`: those sent, counted at their send time, plus those reserved and not yet settled. */
 export class RequestWindow {
-  readonly #times: number[] = [];
+  readonly #times: Sent[] = [];
   readonly #max: number;
   readonly #windowMs: number;
   readonly #now: () => number;
@@ -70,6 +79,7 @@ export class RequestWindow {
     this.#refusing = false;
     this.#pending += 1;
     let settled = false;
+    let sent: Sent | undefined;
     return {
       commit: () => {
         if (settled) return;
@@ -77,12 +87,19 @@ export class RequestWindow {
         this.#pending -= 1;
         const now = this.#now();
         this.#prune(now);
-        this.#times.push(now);
+        sent = { at: now };
+        this.#times.push(sent);
       },
       release: () => {
         if (settled) return;
         settled = true;
         this.#pending -= 1;
+      },
+      refund: () => {
+        if (!sent) return;
+        const index = this.#times.indexOf(sent);
+        if (index >= 0) this.#times.splice(index, 1);
+        sent = undefined;
       },
     };
   }
@@ -95,6 +112,7 @@ export class RequestWindow {
   }
 
   #prune(now: number): void {
-    while (this.#times.length > 0 && this.#times[0]! <= now - this.#windowMs) this.#times.shift();
+    while (this.#times.length > 0 && this.#times[0]!.at <= now - this.#windowMs)
+      this.#times.shift();
   }
 }

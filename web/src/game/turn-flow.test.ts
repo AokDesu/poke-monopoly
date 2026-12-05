@@ -178,6 +178,15 @@ test('an AI defender that owes a PvP decision on the human turn is played, so th
   expect(pendingDecision(window)?.seatIndex).toBe(1);
   expect(store.getView()!.legalActions.enabled).toEqual([]);
 
+  // The AI seat's Ability window and reward go to the server (§5.3, §4.4, #308); it answers with the
+  // first listed choice here, so the game only continues because the server was asked.
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init?: RequestInit) => {
+    if (!init?.body) return new Response('{}');
+    const request = JSON.parse(String(init.body));
+    asked.push(request.decisionPoint);
+    return new Response(JSON.stringify({ choice: request.enabledActions[0].id, source: 'jev' }));
+  });
   for (let step = 0; step < 50 && store.getSession()!.state.phase.kind === 'pvp'; step++) {
     if (store.advance({ human: true })) continue;
     if (pendingDecision(store.getSession()!.state)?.seatIndex === 0) {
@@ -186,6 +195,7 @@ test('an AI defender that owes a PvP decision on the human turn is played, so th
       expect(await store.playOpponent(new AbortController().signal)).toBe(true);
     }
   }
+  expect(asked).toContain('ability_window');
   const after = store.getSession()!;
   expect(after.state.phase.kind).not.toBe('pvp');
   expect(after.state.activeSeatIndex).toBe(0);

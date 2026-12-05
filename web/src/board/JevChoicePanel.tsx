@@ -1,5 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 import type { SeatFeedEntry, SeatView } from '../game/store.ts';
+import { decidingSeat } from '../game/decisions.ts';
 import { modelNumber, type DemoChoice } from '../game/demoChoice.ts';
 import { t } from '../i18n/en.ts';
 import { fallbackReasonText } from './AiTurn.tsx';
@@ -20,8 +21,7 @@ export interface JevChoice {
  */
 export function latestJevChoice(view: SeatView): JevChoice | undefined {
   const index = view.feed.findLastIndex(
-    ({ before, decision }) =>
-      decision?.demo !== undefined && before.activeSeatIndex !== view.seatIndex,
+    (entry) => entry.decision?.demo !== undefined && decidingSeat(entry) !== view.seatIndex,
   );
   if (index < 0) return undefined;
   const entry = view.feed[index]!;
@@ -60,7 +60,7 @@ export function JevChoicePanel({ view }: { view: SeatView }) {
       <h3 id={headingId}>{t('demo.heading')}</h3>
       <p className="jev-decision">
         {t('demo.decision', {
-          name: seatLabel(entry.before.activeSeatIndex, view.seatIndex),
+          name: seatLabel(decidingSeat(entry), view.seatIndex),
           phase: phaseLabel(entry.before.phase.kind),
         })}
       </p>

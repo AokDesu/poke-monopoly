@@ -1,10 +1,12 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
   aiStatusSchema,
   decisionOutcomeSchema,
   decisionRequestSchema,
   decisionResponseSchema,
+  refusedDecisionSchema,
+  type DecisionRequest,
   type DecisionResponse,
 } from '../engine/contract/decision.ts';
 import {
@@ -17,6 +19,7 @@ import {
   replyRequestSchema,
   speakRequestSchema,
 } from '../engine/contract/speech.ts';
+import { MAX_REQUEST_BODY_BYTES } from '../engine/contract/schema.ts';
 import { JevAdmission, QuotaBook } from './admission.ts';
 import {
   fallbackAnswer,
@@ -36,13 +39,14 @@ import { RequestWindow, SERVER_LIMITS, monotonicNow } from './jev/window.ts';
 import { createHaikuClient } from './haiku/client.ts';
 import { speechStatus } from './haiku/status.ts';
 import { presentationHeaders } from './presentation.ts';
+import { apiRateLimit, securityHeaders } from './security.ts';
 import { decideShop, shopRequestSchema } from './shop.ts';
 import { createManipulationGate } from './speech/gate.ts';
 import { loopbackHost, sameOriginJson } from './speech/guard.ts';
 import { createSpeaker, InvalidSpeakRequest, type SpeakerOptions } from './speech/speak.ts';
 
 /** Spec §6 item 2: the endpoint validates payload size before it reads the body. */
-export const MAX_BODY_BYTES = 32 * 1024;
+export const MAX_BODY_BYTES = MAX_REQUEST_BODY_BYTES;
 /** The speech route's request limit; an observation and a few IDs are far smaller. */
 export const MAX_SPEAK_BODY_BYTES = 16 * 1024;
 
@@ -69,7 +73,12 @@ export interface AppOptions {
    * The limits the ID-keyed counts cannot give (spec §9, #64), shared by every route: the games'
    * quotas and the server-wide Jev and Haiku windows. Fresh ones with `SERVER_LIMITS` by default.
    */
-  limits?: { quotas?: QuotaBook; jevWindow?: RequestWindow; haikuWindow?: RequestWindow };
+  limits?: {
+    quotas?: QuotaBook;
+    jevWindow?: RequestWindow;
+    haikuWindow?: RequestWindow;
+    apiWindow?: RequestWindow;
+  };
 }
 
 /** Copies only IDs and telemetry, so nothing else a decider returns can reach the browser. */
@@ -83,6 +92,18 @@ const toResponse = (answer: DeciderAnswer, requestId: string, started: number): 
     requestId,
     latencyMs: Math.round(performance.now() - started),
   });
+
+/**
+ * The answer for a decider that threw or gave a non-option (spec §3.1): the fallback policy over the
+ * engine's options, never the first listed one. A Deal Card keeps its own rule, the refusal (§5.3).
+ */
+const failedDecider = (
+  request: DecisionRequest,
+  reason: 'not_an_option' | 'decider_error',
+): DeciderAnswer =>
+  request.decisionPoint === 'deal_response'
+    ? fallbackAnswer(request, reason)
+    : policyAnswer(request, reason);
 
 /** Spec §3 demo mode: a server switch, read per call; only the exact strings "1" and "true" mean on. */
 const demoMode = (): boolean => {
@@ -116,6 +137,16 @@ export const createApp = ({
       monotonicNow,
       'Haiku',
     );
+  const unmetered: MiddlewareHandler = (_c, next) => next();
+  const apiWindow =
+    limits?.apiWindow ??
+    new RequestWindow(
+      SERVER_LIMITS.apiRequestsPerWindow,
+      SERVER_LIMITS.windowMs,
+      monotonicNow,
+      'API',
+    );
+  const limited = apiRateLimit(apiWindow);
   const admission = new JevAdmission({ usage, quotas, window: jevWindow });
   chatReplier ??= createChatReplier({
     usage,
@@ -129,7 +160,14 @@ export const createApp = ({
     ...(jevClient && { client: jevClient }),
   });
   const app = new Hono();
+  app.use('*', securityHeaders);
   const journal = new DecisionJournal(decisionLog);
+  // A refused /decide proposes nothing; the browser's own backup, once reported, is its one row (§6.8).
+  // The refusal is kept for the game and decision its body names; a body that names none keeps none.
+  const limitedDecide = apiRateLimit(apiWindow, async (c) => {
+    const ids = refusedDecisionSchema.safeParse(await c.req.json());
+    if (ids.success) journal.refused(ids.data);
+  });
   const chats = new ChatLedger();
   const speaker = createSpeaker({
     client: createHaikuClient({ usage, ...(speech?.env && { env: speech.env }) }),
@@ -147,7 +185,7 @@ export const createApp = ({
     return c.json({ error: 'internal_error' }, 500);
   });
 
-  app.get('/api/ai/status', loopbackHost, (c) =>
+  app.get('/api/ai/status', loopbackHost, limited, (c) =>
     c.json(
       aiStatusSchema.parse({
         ...jevStatus(usage),
@@ -191,6 +229,7 @@ export const createApp = ({
   app.post(
     '/api/ai/chat',
     sameOriginJson,
+    limited,
     bodyLimit({
       maxSize: MAX_BODY_BYTES,
       onError: (c) => c.json({ error: 'payload_too_large' }, 413),
@@ -228,6 +267,7 @@ export const createApp = ({
   app.post(
     '/api/ai/speak',
     sameOriginJson,
+    limited,
     bodyLimit({
       maxSize: MAX_SPEAK_BODY_BYTES,
       onError: (c) => c.json({ error: 'payload_too_large' }, 400),
@@ -274,10 +314,14 @@ export const createApp = ({
     app.post(
       path,
       sameOriginJson,
+      // /fallback asks no provider and /outcome (above) only logs, so the browser can always say
+      // what it applied and get the backup answer, even while decisions are being refused.
+      // The body is bounded first, so a refusal can read the IDs it keeps the decision's row for.
       bodyLimit({
         maxSize: MAX_BODY_BYTES,
         onError: (c) => c.json({ error: 'payload_too_large' }, 413),
       }),
+      path === '/api/ai/fallback' ? unmetered : limitedDecide,
       async (c) => {
         const started = performance.now();
         let body: unknown;
@@ -324,14 +368,15 @@ export const createApp = ({
           answer = await decider(request, { status: jevStatus(usage) });
           events = answer.events;
           if (!isOption(request, answer)) {
-            answer = fallbackAnswer(request, 'not_an_option');
+            // §3.1: discard the answer and use the fallback policy, never the first listed action.
+            answer = failedDecider(request, 'not_an_option');
             events = undefined;
           }
         } catch (error) {
           console.warn(
-            `A decider failed unexpectedly (${errorClass(error)}); the first option stands.`,
+            `A decider failed unexpectedly (${errorClass(error)}); the fallback policy decides.`,
           );
-          answer = fallbackAnswer(request, 'decider_error');
+          answer = failedDecider(request, 'decider_error');
         }
         journal.propose(request, answer, events ?? []);
         return c.json(

@@ -16,7 +16,7 @@ export const PERSONALITIES = [
 ] as const;
 export type PersonalityId = (typeof PERSONALITIES)[number]['id'];
 
-/** Spec §1, §5.6: Easy and Normal are core; Hard waits for gate G2 and is not offered. */
+/** Spec §1, §5.6, §10: gate G2 cut Hard, so setup offers Easy and Normal only. */
 export const DIFFICULTIES = ['easy', 'normal'] as const;
 export type DifficultyId = (typeof DIFFICULTIES)[number];
 

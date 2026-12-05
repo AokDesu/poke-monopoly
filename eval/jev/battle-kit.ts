@@ -34,7 +34,7 @@ const caughtOf = (seat: number, n: number, speciesId: string): PokemonInstance =
 });
 
 /** A two-seat table in the human's Strategy: seat 1 (human) is active, seat 0 is the AI (spec §4.4). */
-function humanStrategy({
+export function humanStrategy({
   seed,
   humanClass = 'rival',
   aiExtras = [],

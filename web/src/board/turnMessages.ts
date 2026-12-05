@@ -1,3 +1,4 @@
+import { decidingSeat } from '../game/decisions.ts';
 import type { SeatFeedEntry } from '../game/store.ts';
 import { content } from '../game/content.ts';
 import { t, type MessageKey } from '../i18n/en.ts';
@@ -13,15 +14,16 @@ export interface TurnMessage {
  * `viewerSeat` is the human seat reading the feed, or `undefined` for a watcher, who sees every
  * seat as an AI rival.
  */
-export function turnMessages(
-  { before, record }: SeatFeedEntry,
-  viewerSeat: number | undefined,
-): TurnMessage[] {
+export function turnMessages(entry: SeatFeedEntry, viewerSeat: number | undefined): TurnMessage[] {
+  const { before, record } = entry;
   const messages: TurnMessage[] = [];
   const action = record.action;
   const phase = before.phase;
-  if (before.activeSeatIndex !== viewerSeat && action.actorId !== 'engine') {
-    const name = seatLabel(before.activeSeatIndex, viewerSeat);
+  // The seat that chose, not the seat whose turn it is: a defender may pass its Ability window on
+  // another seat's turn (§4.4).
+  const decider = decidingSeat(entry);
+  if (decider !== viewerSeat && action.actorId !== 'engine') {
+    const name = seatLabel(decider, viewerSeat);
     const pokemon =
       phase.kind === 'encounter'
         ? (content.species.find((species) => species.id === phase.pokemon.speciesId)?.name ?? '')

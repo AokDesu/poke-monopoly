@@ -3,6 +3,7 @@ import type { AiStatus } from '../../../engine/contract/decision.ts';
 import { PACES, type Pace } from '../game/setup.ts';
 import type { SeatView, SpectatorView } from '../game/store.ts';
 import type { AiDecision } from '../game/ai.ts';
+import { decidingSeat } from '../game/decisions.ts';
 import { t, type MessageKey } from '../i18n/en.ts';
 import { ActionButton } from '../ui/ActionButton.tsx';
 import type { TurnPlayback } from './useTurnPlayback.ts';
@@ -45,11 +46,11 @@ export const backupReasonText = (decision: AiDecision | undefined): string | nul
 export const fallbackReasonText = (reason: string | undefined) =>
   t(REASONS[reason ?? ''] ?? NOTES[reason ?? ''] ?? 'ai.backupUnavailable');
 
-/** Each AI seat's latest decision, from the feed. */
+/** Each AI seat's latest decision, from the feed, under the seat that answered (a defender or reward chooser may not be the active seat). */
 function latestDecisions(view: SeatView | SpectatorView): Map<number, AiDecision> {
   const latest = new Map<number, AiDecision>();
   for (const entry of view.feed)
-    if (entry.decision) latest.set(entry.before.activeSeatIndex, entry.decision);
+    if (entry.decision) latest.set(decidingSeat(entry), entry.decision);
   return latest;
 }
 
