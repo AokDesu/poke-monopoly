@@ -24,7 +24,7 @@ When the report is assembled, re-run the command and re-read every file named be
 |[A2](#a2-hidden-information-leaks--0)|have, as "no known leak and tests assert none"|Speech items against recorded Haiku replies (provenance of the committed set to confirm)|
 |[A3](#a3-a-game-can-finish-with-jev-or-haiku-off-or-down)|have for Jev or Haiku off or down with the server up; gaps stated|Demo step 7 live; one-human cases under the kill switch|
 |[A4](#a4-ai-spend-against-the-caps)|cap values have; actual spend pending|`npm run usage` on every machine that made live calls|
-|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure only|100 Jev games, G2, participant sessions|
+|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure; G2 duel latency have|100 Jev games, participant sessions|
 |[A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|scenario set and accuracy have; effect size pending|Separation table, chat, memory, Deal accuracy|
 |[B2](#b2-eval-set)|have, offline|Calibration, separation, speech items, Deal fixtures|
 |[Part D](#part-d-jev-results)|structure and headings; one provisional row|Every live row|
@@ -139,7 +139,7 @@ Spec §1: a target, p95 at or under the limit in §1, "report actuals"; not a ha
 |`docs/playtest/g1/ai-latency.md`, "Answer" and "Results"|have, provisional|Quotation: "Provisionally yes: p95 1,055 ms over 7 turns, one team-played game; not a gate measurement", with p50 329 ms, 9 requests (9 ok, 0 failed) and a fallback rate of 2 of 11 decisions, both `missing_facts` at the `sell` decision point.|Its own words: not a participant session, "an early indication". With 7 turns the p95 is set by the slowest turn or two. Strategy and Encounter only: no Sell request reached Jev, so it excludes the Sell Phase request and predates the fix ([#150](https://github.com/AokDesu/poke-monopoly/issues/150)). Read with `npm run usage` on that build's log, which is not committed.|
 |`docs/jev-spike-report.md`, "Verdict" and "Latency"|have|Quotation: "p95 was 324 ms and 374 ms in the two runs of the 30-minute window".|Request latency on synthetic state from a home network, 100 calls per run, one at a time. It is not decision time per turn.|
 |Decision time over the 100 Jev games|pending|p50 and p95 per turn over many games.|pending: `npm run sim -- ... --policy jev` with a key, then `npm run usage`; the plan for the games is not committed. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
-|Decision time in the G2 duel, Hard and Normal|pending|Latency of Hard against Normal.|pending: G2 harness in open PR [#292](https://github.com/AokDesu/poke-monopoly/pull/292), then the live run. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Decision time in the G2 duel, Hard and Normal|have, live|Latency of Hard against Normal: Hard decision p95 661 ms, AI turn p95 1,079 ms (Normal 294 ms and 550 ms).|One machine, 2 Dec 2026, Greedy on two seats; wall time depends on that machine's load. See [D3](#d3-gate-g2-hard-against-normal-have) and `docs/experiments/g2-hard-vs-normal.md`. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
 |Decision time per participant session|pending|Real sessions with live Jev.|pending: sessions run on a live-Jev build, `npm run usage -- --log <copy>` per session (`docs/playtest/PROTOCOL.md`, section 1). [#63](https://github.com/AokDesu/poke-monopoly/issues/63), [#52](https://github.com/AokDesu/poke-monopoly/issues/52).|
 
 How decision time is computed: a turn's time adds each decision once, however many requests that decision sent (`ai/jev/usage-report.ts`, `turnMs`). Fallback and policy-only games are not claimed (outline).
@@ -249,15 +249,19 @@ Spec §8 Simulation asks for 300 Jev-in-the-loop games; the §10 C5 cut is 100. 
 
 pending: the live run with a key, by a person; a plan for the games (seed range, seat counts, balance) is not committed. [#62](https://github.com/AokDesu/poke-monopoly/issues/62). `sim/README.md` says `--policy jev` makes every Greedy seat's decision, so a personality-balanced Jev set would need a documented policy that does not exist yet; stream B decides what the report claims for personality here.
 
-### D3. Gate G2, Hard against Normal (pending)
+### D3. Gate G2, Hard against Normal (have)
 
-Spec §8 Difficulty: show win/tie/loss, effect size, uncertainty and n; if Hard does not beat Normal, say so and never add hidden information to make the graph pass. The report states the verdict in plain words, including a null result.
+Spec §8 Difficulty: show win/tie/loss, effect size, uncertainty and n; if Hard does not beat Normal, say so and never add hidden information to make the graph pass.
 
-|Seats|Pairs (n)|Win|Tie|Loss|Paired score effect (Hard minus Normal)|95% interval|Hard decision time p50 / p95|AI turn time p50 / p95|Fallback rate by cause, Hard / Normal|Jev requests|Spend THB|Verdict|
+**Result.** The duel was played live on 2 Dec 2026: 792 games, 396 blocks, two seats, Greedy on every seat, plan v2. **Verdict: ship-2-levels.** Hard is not shown to beat Normal: the paired score difference (Hard minus Normal) is +0.003 with a 95% interval of -0.049 to 0.056. The interval sits entirely below the 0.10 gap the plan was powered to detect, so this is no gain, not low power. Both per-seat intervals include 0 and the whole-seed sensitivity interval (-0.042 to 0.044) agrees, so the verdict holds. Hard's latency is within the limits (decision p95 661 ms, AI turn p95 1,079 ms) and the integrity checks pass. The run cost THB 51.09 for 20,669 Jev requests (26.1 per game). One limit to read with it: the fallback policy decided 65% of Hard decisions and 73% of Normal decisions, mostly `low_confidence`, so Hard's rollout acted on only about a third of its decisions, which dilutes any difference between the levels. Spec §5.6 and §10 record the decision: two levels, Easy and Normal; Hard is cut from the UI.
+
+Every table, check and limit is in [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md), "Results". Quote from there, do not retype.
+
+|Seats|Pairs (n)|Win|Tie|Loss|Paired score effect (Hard minus Normal)|95% interval|Hard decision time p50 / p95|AI turn time p50 / p95|Fallback rate, Hard / Normal|Jev requests|Spend THB|Verdict|
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-|2|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|
+|2|396|198|2|196|0.003|-0.049 to 0.056|469 ms / 661 ms|521 ms / 1079 ms|0.652 / 0.731|20669 (792 games)|51.0895|ship-2-levels|
 
-pending: the harness is in open PR [#292](https://github.com/AokDesu/poke-monopoly/pull/292) (not on `main`), and the live run by a person with the key. Column names follow spec §8 and that PR's description; adjust them to `docs/experiments/g2-hard-vs-normal.md` once it merges. [#62](https://github.com/AokDesu/poke-monopoly/issues/62). Hard is not offered in setup until G2 passes (outline L4).
+Win, tie and loss are Hard's in the treatment arm; Normal's control arm is 197 / 2 / 197. Source: live Jev rows, 2 Dec 2026, one machine; never pooled with another source. [#62](https://github.com/AokDesu/poke-monopoly/issues/62). Hard stays out of setup, now by decision rather than by waiting (outline L4).
 
 ### D4. Personality, chat and memory scenarios; calibration and separation (pending)
 

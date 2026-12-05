@@ -2,7 +2,7 @@
 
 Spec: v1.0 §5.6 (Difficulty), §8 (Simulation: Difficulty), §10 (C5, gate G2, due 6 Dec). Epic [#62](https://github.com/AokDesu/poke-monopoly/issues/62). Plan data: [`sim/experiments/g2-plan.json`](../../sim/experiments/g2-plan.json). Runner and analysis: `npm run experiment:g2` (`sim/experiments/g2.ts`, usage in [sim/README.md](../../sim/README.md)).
 
-**Status: planned, not run.** Every results table below is empty. The only games played so far are an offline dry run on the seeded fake Jev client (see [Dry run](#dry-run-plumbing-only-not-evidence)), which says nothing about Hard or Normal.
+**Status: run, verdict ship-2-levels.** The held-out run was played live on 2 Dec 2026 under plan v2 (792 games, 396 blocks, seeds 1,300,002 to 1,300,199). Hard is not shown to beat Normal: the score difference is +0.003 with a 95% interval of −0.049 to 0.056. Spec §5.6 and §10 record the decision: two levels, Easy and Normal, and Hard is cut from the UI. The results are under [Results](#results). The offline dry run, kept below for the record, says nothing about Hard or Normal.
 
 ## Question
 
@@ -112,59 +112,87 @@ npx tsx --env-file=.env sim/experiments/g2-cli.ts --held-out --analyze --out log
 
 Rows and reports live under `logs/` (git-ignored) and are not committed; paste the analysis output into the tables below.
 
-## Results (to fill after the live run)
+## Results
 
-Run date, commit, machine and `--seeds` used: _empty_.
+Source: live Jev rows (792 games), seed set eval. Played on 2 Dec 2026 on the captain's machine, plan v2, all 198 seeds (`--held-out`). Output of `--analyze`; the numbers below are copied from it, not recomputed.
 
-**Verdict:** _empty_.
+**Verdict: ship-2-levels.** Ship two levels, Easy and Normal, and cut Hard: Hard is not shown to beat Normal (not enough evidence at this n, or no gain).
+
+**Plainly: the score difference is +0.003 with a 95% interval of −0.049 to 0.056. The interval sits entirely below the 0.10 gap the plan was powered to detect, so this is no gain, not low power.** Integrity and latency both hold; only the two evidence checks fail.
 
 | Check | Pass | Detail |
 |---|---|---|
-| live, complete, illegalAppliedActionCount, invariantFailures, replay, spend, jev-answered, infrastructure-fallbacks, aborts | | |
-| evidence-interval, evidence-size | | |
-| latency-decision-p95, latency-turn-p95, latency-timeouts | | |
+| live | yes | every row is from the real service |
+| complete | yes | 0 of 396 planned blocks lack a pair of rows |
+| illegalAppliedActionCount | yes | 0 (must be 0) |
+| invariantFailures | yes | 0 (must be 0) |
+| replay | yes | 0 games whose replay differs (must be 0) |
+| spend | yes | 0 decisions fell back on a spent budget (must be 0) |
+| jev-answered | yes | Jev returned a valid answer (applied, or below the confidence threshold): hard 1.000 of 5084 decisions sent to Jev (465 not sent, left out); normal 1.000 of 15585 decisions sent to Jev (1404 not sent, left out); each must be at least 0.8 |
+| infrastructure-fallbacks | yes | decisions lost to the service, network or key (Hard's timeouts are judged by the latency rule): hard 0.000 (network 0.000, auth 0.000, rate_limited 0.000, server_error 0.000, disabled 0.000); normal 0.000 (timeout 0.000, network 0.000, auth 0.000, rate_limited 0.000, server_error 0.000, disabled 0.000); each at most 0.05 |
+| aborts | yes | 0 aborted pairs, at most 2% of planned blocks |
+| evidence-interval | NO | 95% interval of the score difference -0.049 to 0.056; its lower bound must be above 0 |
+| evidence-size | NO | score difference 0.003; it must be at least 0.05 |
+| latency-decision-p95 | yes | Hard decision p95 661 ms; at most 1500 ms |
+| latency-turn-p95 | yes | Hard AI turn p95 1079 ms; at most 2000 ms |
+| latency-timeouts | yes | Hard timeout fallbacks 0.000 against Normal 0.000 (excess 0.000); at most 0.02 |
 
-Win, tie and loss (score = 1/k per co-winner):
+Blocks: 396 scored of 396 planned; 0 missing, 0 aborted, 0 with an invariant failure.
+
+### Win, tie and loss (score = 1/k per co-winner)
 
 | Arm | n | Wins | Ties | Losses | Score |
 |---|---|---|---|---|---|
-| Hard (treatment, vs Normal) | | | | | |
-| Normal (control, vs Normal) | | | | | |
+| Hard (treatment, vs Normal) | 396 | 198 | 2 | 196 | 0.503 |
+| Normal (control, vs Normal) | 396 | 197 | 2 | 197 | 0.500 |
 
 | Paired effect, Hard minus Normal | Mean | 95% interval |
 |---|---|---|
-| Score | | |
-| Sole-win rate | | |
-| Standardized score effect (paired d) | | |
-| Score, whole seeds resampled (sensitivity, not part of the rule) | | |
+| Score | 0.003 | -0.049 to 0.056 |
+| Sole-win rate | 0.003 | -0.051 to 0.056 |
+| Standardized score effect (paired d) | 0.005 | |
+| Score, whole seeds resampled (sensitivity, not part of the rule; 198 seeds) | 0.003 | -0.042 to 0.044 |
 
 | Focal seat | n | Score difference | 95% interval |
 |---|---|---|---|
-| 0 | | | |
-| 1 | | | |
+| 0 | 198 | -0.061 | -0.134 to 0.013 |
+| 1 | 198 | 0.066 | -0.008 to 0.141 |
 
-Decision latency and fallbacks (Hard's rollouts limited to 400 ms inside the 1,500 ms deadline):
+Both per-seat intervals include 0, and the whole-seed sensitivity interval (−0.042 to 0.044) agrees with the main one (−0.049 to 0.056), so the verdict holds. The two seat rows are not read as a seat effect.
+
+### Decision latency and fallbacks by difficulty
+
+Decisions are those that involved Jev (not `auto`). Hard's rollout limit is 400 ms inside the 1,500 ms deadline. Hard's p95 is 661 ms per decision and 1,079 ms per AI turn, both within the limits (1,500 ms and 2,000 ms).
 
 | Difficulty | Decisions | Requests | p50 / p95 / max decision | p50 / p95 AI turn | Fallback rate | Invalid-output rate |
 |---|---|---|---|---|---|---|
-| Hard | | | | | | |
-| Normal | | | | | | |
+| hard | 5549 | 5084 | 469 ms / 661 ms / 1224 ms | 521 ms / 1079 ms | 0.652 | 0.000 |
+| normal | 16989 | 15585 | 258 ms / 294 ms / 1020 ms | 267 ms / 550 ms | 0.731 | 0.000 |
 
-| Fallback cause | Hard | Normal |
-|---|---|---|
-| | | |
-
-Jev requests and THB (from the usage log): _empty_.
-
-**Notes for reading the results (from the tuning-seed smoke run, not evidence, plan v1 numbers).** Fallback share by cause, of each difficulty's decisions:
+Fallback rate by cause (share of that difficulty's decisions):
 
 | Cause | Hard | Normal |
 |---|---|---|
-| `low_confidence` | 0.545 | 0.664 |
-| `missing_facts` | 0.091 | 0.093 |
-| infrastructure (`timeout`, `network`, `auth`, `rate_limited`, `server_error`, `disabled`) | 0.000 | 0.000 |
+| low_confidence | 0.568 | 0.648 |
+| missing_facts | 0.084 | 0.083 |
+| timeout | 0.000 | 0.000 |
 
-The low-confidence fallback is the largest share on both difficulties. A high fallback share that both difficulties have in common dilutes any Hard effect: on those decisions Hard and Normal play the same fallback policy, so Hard can differ from Normal only on the decisions where Jev's answer is used. Read a small or absent Hard effect with that in mind, and read the live run's `low_confidence` share beside the score difference.
+### Jev requests and cost
+
+792 games, 20669 Jev requests (26.1 per game), THB 51.0895 (usage-log; THB 0.06451 per game). That is THB 51.09 in total, against the plan's estimate of about THB 87 and the THB 1,500 total AI cap.
+
+### Integrity
+
+illegalAppliedActionCount 0, invariant failures 0, replay failures 0, spent-budget fallbacks 0.
+
+### Limitations
+
+- Greedy on every seat through the Jev orchestrator; the verdict is about Hard against Normal at this personality, not every personality.
+- Two seats. A table of three or four seats is not tested.
+- The sim sends no Sell Phase question (no Sell facts yet), so Sell decisions use the fallback on both difficulties.
+- Latency is wall time of Jev decisions on the machine that ran the games; read it with that machine and its load in mind.
+- Hard and Normal share one Jev model and one orchestrator per game; Normal at the other seat is not a different engine.
+- **The fallback policy decided most decisions on both levels.** It decided 65% of Hard decisions (fallback rate 0.652) and 73% of Normal decisions (0.731), mostly `low_confidence` (0.568 and 0.648). So Hard's rollout only acted on about a third of its decisions, which dilutes any difference between the levels.
 
 ## Dry run (plumbing only, not evidence)
 
@@ -193,4 +221,5 @@ Analysis output of that dry run (the banner is what the tool prints on fake rows
 - No Sell Phase questions in the sim (both difficulties use the fallback there).
 - Latency is wall time on one machine; the percentiles depend on its load.
 - Hard and Normal share one Jev model and one orchestrator per game.
-- The 0.10 gap, the 0.05 floor and the 0.02 timeout excess are proposed defaults for the captain to confirm before the run.
+- The fallback policy decided 65% of Hard decisions and 73% of Normal decisions, mostly `low_confidence`, so Hard's rollout only acted on about a third of its decisions, which dilutes any difference between the levels (see [Limitations](#limitations) under Results).
+- The 0.10 gap, the 0.05 floor and the 0.02 timeout excess were proposed defaults, and the run used them as written in plan v2.
