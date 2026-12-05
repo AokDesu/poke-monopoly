@@ -19,10 +19,18 @@ export const MAX_TRACKED_GAMES = 10_000;
  * request is counted, in the same synchronous step that checks the book's room, the turn and token
  * limits, the spend guard and the window. A request any of those refuses leaves nothing behind, so
  * refused requests cannot fill the book or use a slot an honest game needs; past `max` games a new
- * ID is refused until the server restarts.
+ * ID is refused until the server restarts. Until then the ID's one quota is shared by every route
+ * that asks, so the first of them to be counted is not the only one that may be (a Hard decision
+ * rolling out while a chat reply or gate check for the same new game is admitted).
  */
 export class QuotaBook {
   readonly #games = new Map<string, GameQuota>();
+  /**
+   * Quotas handed out for IDs not yet in the book, one per ID, so a decision, a chat reply and a
+   * gate check for the same new game count against one quota whichever of them is counted first.
+   * Bounded by `max`, least recently asked first: a quota that falls out only stops being shared.
+   */
+  readonly #waiting = new Map<string, GameQuota>();
   readonly #max: number;
 
   constructor(max: number = MAX_TRACKED_GAMES) {
@@ -33,11 +41,25 @@ export class QuotaBook {
   for(gameId: string): GameQuota {
     const found = this.#games.get(gameId);
     if (found) return found;
+    const waiting = this.#waiting.get(gameId);
+    if (waiting) {
+      this.#waiting.delete(gameId);
+      this.#waiting.set(gameId, waiting);
+      return waiting;
+    }
     const quota: GameQuota = new GameQuota({
       // Still unseen (another quota for the ID may have joined meanwhile) and room for one more.
       open: () => !this.#games.has(gameId) && this.#games.size < this.#max,
-      commit: () => void this.#games.set(gameId, quota),
+      commit: () => {
+        this.#waiting.delete(gameId);
+        this.#games.set(gameId, quota);
+      },
     });
+    this.#waiting.set(gameId, quota);
+    for (const oldest of this.#waiting.keys()) {
+      if (this.#waiting.size <= this.#max) break;
+      this.#waiting.delete(oldest);
+    }
     return quota;
   }
 

@@ -6,10 +6,32 @@ const id = z.string().min(1);
 // IDs the browser chooses reach the server's usage and decision logs (spec §9, #64), so each has a
 // charset and a length. A game ID is what a saved game keeps; a turn key is `<turn>:<seat>`,
 // `chat:…` or `talk:…` (and `:gate`); an action ID is the engine's (`sell:a+b`, `deal:seat-1:…`).
+export const MAX_ACTION_ID_CHARS = 512;
+export const MAX_INSTANCE_ID_CHARS = 128;
+/** The most bytes a request body may have: the API reads no more, and a contract limit must fit it. */
+export const MAX_REQUEST_BODY_BYTES = 32 * 1024;
+/**
+ * Bytes of a Sell outcome besides its Pokémon IDs, rounded up: the game ID, turn key, decision
+ * point, seat, revision, source and reason, with their names, quotes and commas, at their longest.
+ */
+const SELL_OUTCOME_FIXED_BYTES = 512;
+/**
+ * A Sell Phase batch: at most this many Pokémon (`sellUids`), the most whose longest IDs still make
+ * an outcome the API reads whole (each ID costs its characters, two quotes and a comma). A limit
+ * past this would be one the HTTP limit refuses with a 413 before the schema ever sees it.
+ */
+export const MAX_SELL_UIDS = Math.floor(
+  (MAX_REQUEST_BODY_BYTES - SELL_OUTCOME_FIXED_BYTES) / (MAX_INSTANCE_ID_CHARS + 3),
+);
+/** The longest `sell:a+b+…` choice a batch makes: the prefix, every ID and the `+` between them. */
+export const MAX_SELL_CHOICE_CHARS =
+  'sell:'.length + MAX_SELL_UIDS * MAX_INSTANCE_ID_CHARS + (MAX_SELL_UIDS - 1);
 export const gameIdSchema = z.string().regex(/^[\w-]{1,64}$/);
 export const turnKeySchema = z.string().regex(/^[\w:.-]{1,128}$/);
-export const actionIdSchema = z.string().regex(/^[\w:.+-]{1,512}$/);
-export const instanceIdSchema = z.string().regex(/^[\w:.-]{1,128}$/);
+export const actionIdSchema = z.string().regex(new RegExp(`^[\\w:.+-]{1,${MAX_ACTION_ID_CHARS}}$`));
+export const instanceIdSchema = z
+  .string()
+  .regex(new RegExp(`^[\\w:.-]{1,${MAX_INSTANCE_ID_CHARS}}$`));
 const count = z.int().nonnegative();
 const ballType = z.enum(['poke', 'great', 'ultra']);
 export const ballPouchSchema = z.strictObject({ poke: count, great: count, ultra: count });

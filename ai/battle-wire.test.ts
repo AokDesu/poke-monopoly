@@ -9,9 +9,11 @@ import { BATTLE_SCENARIOS } from '../eval/jev/battle-scenarios.ts';
 import { wireBattleFacts } from './battle.ts';
 import { createApp } from './app.ts';
 import type { Decider } from './decider.ts';
+import type { DecisionRecord } from './jev/decision-log.ts';
 import { createFakeJevClient } from './jev/fake.ts';
 import { PINNED_JEV_MODEL, type JevAnswer, type JevRequest, type JevResult } from './jev/client.ts';
 import { SpendLedger } from './jev/spend.ts';
+import { RequestWindow } from './jev/window.ts';
 
 // Spec §4.4, §5.3, §6 item 2: the wire for the battle decision points (issue #56, C3; the browser sends
 // them since #308). These tests post what it sends, with a fake client and no network.
@@ -240,5 +242,56 @@ describe('a thrown or invalid decision answers by the fallback policy, never the
     });
     // The same answer as the browser's own deadline fallback.
     expect(await fallback.json()).toMatchObject({ choice: 'decline-pvp' });
+  });
+});
+
+describe('a throttled /decide for a routed battle point keeps one backup row for its own game and decision (spec §6.8, §9, #64, #308)', () => {
+  test.each([
+    ['pvp_response', 'cautious-pvp-response-underdog', 'decline-pvp'],
+    ['ability_window', 'aggressive-window-defender-underdog', undefined],
+    ['reward', 'aggressive-reward-gym-won', undefined],
+  ])('%s', async (point, id, declined) => {
+    const records: DecisionRecord[] = [];
+    const app = createApp({
+      usage: () => new SpendLedger(),
+      decisionLog: (line) => records.push(line),
+      limits: { apiWindow: new RequestWindow(0) },
+    });
+    const request = wireRequest(id, true, point === 'pvp_response' ? 'cautious' : 'aggressive');
+    expect(request.decisionPoint).toBe(point);
+    const send = (path: string, body: unknown) =>
+      app.request(`/api/ai/${path}`, {
+        method: 'POST',
+        headers: SAME_ORIGIN,
+        body: JSON.stringify(body),
+      });
+    expect((await send('decide', request)).status).toBe(429);
+    // The browser applies the fallback policy's answer over the engine's options, then reports it.
+    const backup = decisionResponseSchema.parse(await (await send('fallback', request)).json());
+    expect(backup.source).toBe('fallback');
+    const choice = 'choice' in backup ? backup.choice : '';
+    expect(request.enabledActions.map((action) => action.id)).toContain(choice);
+    if (declined) expect(choice).toBe(declined);
+    const outcome = {
+      gameId: request.gameId,
+      seatIndex: request.seatIndex,
+      turnKey: request.turnKey,
+      stateRevision: request.stateRevision,
+      decisionPoint: point,
+      choice,
+      source: 'fallback',
+      fallbackReason: 'network',
+    };
+    expect((await send('outcome', outcome)).status).toBe(204);
+    expect((await send('outcome', outcome)).status).toBe(204);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      gameId: request.gameId,
+      turnKey: request.turnKey,
+      decisionPoint: point,
+      choice,
+      fallbackReason: 'network',
+      requestId: null,
+    });
   });
 });
