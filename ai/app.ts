@@ -5,6 +5,7 @@ import {
   decisionOutcomeSchema,
   decisionRequestSchema,
   decisionResponseSchema,
+  refusedDecisionSchema,
   type DecisionResponse,
 } from '../engine/contract/decision.ts';
 import {
@@ -149,7 +150,11 @@ export const createApp = ({
   app.use('*', securityHeaders);
   const journal = new DecisionJournal(decisionLog);
   // A refused /decide proposes nothing; the browser's own backup, once reported, is its one row (§6.8).
-  const limitedDecide = apiRateLimit(apiWindow, () => journal.refused());
+  // The refusal is kept for the game and decision its body names; a body that names none keeps none.
+  const limitedDecide = apiRateLimit(apiWindow, async (c) => {
+    const ids = refusedDecisionSchema.safeParse(await c.req.json());
+    if (ids.success) journal.refused(ids.data);
+  });
   const chats = new ChatLedger();
   const speaker = createSpeaker({
     client: createHaikuClient({ usage, ...(speech?.env && { env: speech.env }) }),
@@ -298,11 +303,12 @@ export const createApp = ({
       sameOriginJson,
       // /fallback asks no provider and /outcome (above) only logs, so the browser can always say
       // what it applied and get the backup answer, even while decisions are being refused.
-      path === '/api/ai/fallback' ? unmetered : limitedDecide,
+      // The body is bounded first, so a refusal can read the IDs it keeps the decision's row for.
       bodyLimit({
         maxSize: MAX_BODY_BYTES,
         onError: (c) => c.json({ error: 'payload_too_large' }, 413),
       }),
+      path === '/api/ai/fallback' ? unmetered : limitedDecide,
       async (c) => {
         const started = performance.now();
         let body: unknown;

@@ -86,8 +86,8 @@ export class DecisionJournal {
   readonly #open = new Map<string, Open>();
   readonly #log: DecisionLog | undefined;
   readonly #max: number;
-  /** Decisions `/decide` refused (throttled) that the browser has not yet reported; at most `max`. */
-  #refused = 0;
+  /** Decisions `/decide` refused (throttled) that the browser has not yet reported, by decision; at most `max`. */
+  readonly #refused = new Set<string>();
   /** Decisions logged from a refusal, so a repeated report adds no second row; at most `max`. */
   readonly #settled = new Set<string>();
   #warned = false;
@@ -104,14 +104,23 @@ export class DecisionJournal {
   }
 
   /**
-   * `/decide` answered 429 (throttled) before its body was read, so no answer will be proposed for
-   * the decision the browser then settles with its own backup. Noted once per refusal; the
-   * browser's report of a backup that way (`network`, which a failed request becomes) is logged
-   * against it (spec §6.8, §9, #64). A report with no proposal and no refusal still logs nothing,
-   * so a forged outcome cannot write a row.
+   * `/decide` answered 429 (throttled) for this decision, so no answer will be proposed for it and
+   * the browser settles it with its own backup. The refusal belongs to the game and the decision
+   * it named, once: only that decision's report of a backup that way (`network`, which a failed
+   * request becomes) is logged against it, and a decision whose request never reached the server
+   * (a lost connection) has no refusal and no row (spec §6.8, §9, #64). A report with no proposal
+   * and no refusal of its own still logs nothing, so a forged outcome cannot write a row.
    */
-  refused(): void {
-    if (this.#log) this.#refused = Math.min(this.#refused + 1, this.#max);
+  refused(ids: DecisionIds): void {
+    if (!this.#log) return;
+    const key = keyOf(ids);
+    if (this.#settled.has(key)) return;
+    this.#refused.delete(key);
+    this.#refused.add(key);
+    for (const oldest of this.#refused) {
+      if (this.#refused.size <= this.#max) break;
+      this.#refused.delete(oldest);
+    }
   }
 
   /** What the browser applied. */
@@ -126,7 +135,7 @@ export class DecisionJournal {
     const open = this.#open.get(key) ?? { ids };
     set(open);
     this.#open.delete(key);
-    if (!open.proposal && open.applied && this.#backupAfterRefusal(open.applied)) {
+    if (!open.proposal && open.applied && this.#backupAfterRefusal(key, open.applied)) {
       // The one row of a decision whose request was refused; later reports of it add nothing.
       this.#settled.add(key);
       for (const oldest of this.#settled) {
@@ -153,12 +162,10 @@ export class DecisionJournal {
     this.#write(ids, events);
   }
 
-  /** Takes one refusal for a backup the browser applied because its request failed (not for a timeout, whose answer may still come). */
-  #backupAfterRefusal(applied: JournalAnswer): boolean {
+  /** Takes this decision's refusal for a backup the browser applied because its request failed (not for a timeout, whose answer may still come). */
+  #backupAfterRefusal(key: string, applied: JournalAnswer): boolean {
     if (applied.source !== 'fallback' || applied.fallbackReason !== 'network') return false;
-    if (this.#refused === 0) return false;
-    this.#refused -= 1;
-    return true;
+    return this.#refused.delete(key);
   }
 
   #write(ids: DecisionIds, events: readonly DecisionEvent[]): void {

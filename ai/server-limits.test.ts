@@ -533,6 +533,30 @@ describe('the request window', () => {
     expect(window.take()).toBe(true);
   });
 
+  test("a refund takes back its own committed time and no other request's, once", () => {
+    let now = 0;
+    const window = new RequestWindow(2, 1_000, () => now);
+    const sent = window.reserve()!;
+    const unsent = window.reserve()!;
+    sent.commit();
+    now = 100;
+    unsent.commit();
+    // The second client reported it sent nothing: only its place returns, however often it is told.
+    unsent.refund();
+    unsent.refund();
+    expect([window.take(), window.take()]).toEqual([true, false]);
+    // The first is still counted from its own time (0), the take above from 100.
+    now = 1_000;
+    expect([window.take(), window.take()]).toEqual([true, false]);
+    // A refund before a commit changes nothing: the place is still held until it is released.
+    const solo = new RequestWindow(1, 1_000, () => now);
+    const held = solo.reserve()!;
+    held.refund();
+    expect(solo.reserve()).toBeUndefined();
+    held.release();
+    expect(solo.reserve()).toBeDefined();
+  });
+
   test('logs once when it first refuses after a quiet period, by class only', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let now = 0;

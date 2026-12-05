@@ -465,6 +465,55 @@ describe('POST /api/ai/speak: hard stops (spec §9)', () => {
       expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json.source).toBe('haiku');
     });
 
+    describe('a gated reply the client sends nothing for gives everything back (#64)', () => {
+      const notSent: HaikuResult = {
+        ok: false,
+        fallbackReason: 'budget_exceeded',
+        requestSent: false,
+      };
+
+      test('the next admission still retires the original oldest idle game, not the second oldest', async () => {
+        let now = 0;
+        const { speak, client } = setup((r) => (r.gameId === 'first' ? notSent : ok(CLEAN)), {
+          speech: { now: () => now },
+        });
+        await speak(request({ gameId: 'g-0' }));
+        now = 100;
+        await speak(request({ gameId: 'g-1' }));
+        now = 1_000;
+        for (let n = 2; n < MAX_SPEECH_GAMES; n++) await speak(request({ gameId: `g-${n}` }));
+        now = SPEECH_GAME_IDLE_MS + 500; // g-0 and g-1 are idle; g-0 for longer
+        // The first game claims g-0's place, the client sends nothing, and g-0 goes back.
+        expect((await speak(request({ gameId: 'first' }))).json).toMatchObject({
+          fallbackReason: 'budget_exceeded',
+        });
+        // The next admission takes the place of g-0 again, as the oldest, and leaves g-1 alone.
+        expect((await speak(request({ gameId: 'second' }))).json.source).toBe('haiku');
+        expect((await speak(request({ gameId: 'g-0', turnKey: '0:9' }))).json).toMatchObject({
+          fallbackReason: 'call_limit',
+        });
+        expect((await speak(request({ gameId: 'g-1', turnKey: '0:9' }))).json.source).toBe('haiku');
+        expect(client.requests.map((r) => r.gameId).filter((id) => id === 'first')).toHaveLength(1);
+      });
+
+      test('the window slot comes back too: the next reply in the same window goes out', async () => {
+        // One place in the window, a clock that never moves, and a gate that clears at once.
+        const sends: HaikuResult[] = [notSent, ok(CLEAN)];
+        const gate = { check: vi.fn(async () => 'clean' as const) };
+        const { speak, client } = setup(() => sends.shift()!, {
+          limits: { haikuWindow: new RequestWindow(1, 60_000, () => 0) },
+          speech: { gate },
+        });
+        const reply = (gameId: string) => speak(replyRequest({ gameId }));
+        expect((await reply('first')).json).toMatchObject({ fallbackReason: 'budget_exceeded' });
+        // Nothing went out, so nothing is counted: this is not `rate_limited`.
+        expect((await reply('second')).json.source).toBe('haiku');
+        expect(client.requests.map((r) => r.gameId)).toEqual(['first', 'second']);
+        // The one call that did go out holds the place, as before.
+        expect((await reply('third')).json).toMatchObject({ fallbackReason: 'rate_limited' });
+      });
+    });
+
     test('a refused first reply leaves the idle game live', async () => {
       const { reply, gate, verdicts, client, speak } = await fullTable();
       const first = reply('first');

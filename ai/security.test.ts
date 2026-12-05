@@ -207,6 +207,62 @@ describe('a throttled /decide still has its backup logged once (spec §6.8, §9)
     });
   });
 
+  test("two games, one throttled and one whose request never arrived: the one row is the throttled game's, however they report", async () => {
+    const records: DecisionRecord[] = [];
+    const app = createApp({
+      decisionLog: (line) => records.push(line),
+      limits: { apiWindow: new RequestWindow(0) },
+    });
+    const a = { ...strategy, gameId: 'game-a' };
+    const b = { ...strategy, gameId: 'game-b' };
+    const report = (request: typeof strategy) =>
+      post(app, 'outcome', {
+        gameId: request.gameId,
+        seatIndex: request.seatIndex,
+        turnKey: request.turnKey,
+        stateRevision: request.stateRevision,
+        decisionPoint: request.decisionPoint,
+        choice: 'skip',
+        source: 'fallback',
+        fallbackReason: 'network',
+      });
+    // Game A's /decide reached the server and was answered 429. Game B's connection dropped
+    // before its /decide did, so the server never saw it; both applied the backup and report it.
+    expect((await post(app, 'decide', a)).status).toBe(429);
+    for (const request of [b, a, a]) expect((await report(request)).status).toBe(204);
+    expect(records.map((line) => line.gameId)).toEqual(['game-a']);
+    // Game B reporting again, or after, still writes nothing.
+    expect((await report(b)).status).toBe(204);
+    expect(records).toHaveLength(1);
+  });
+
+  test('a refused /decide whose body names no decision is still a 429 and keeps no refusal', async () => {
+    const records: DecisionRecord[] = [];
+    const app = createApp({
+      decisionLog: (line) => records.push(line),
+      limits: { apiWindow: new RequestWindow(0) },
+    });
+    for (const body of ['not json', '{}', JSON.stringify({ ...strategy, gameId: 'no spaces' })]) {
+      const response = await app.request('/api/ai/decide', {
+        method: 'POST',
+        headers: SAME_ORIGIN,
+        body,
+      });
+      expect(response.status, body).toBe(429);
+    }
+    await post(app, 'outcome', {
+      gameId: strategy.gameId,
+      seatIndex: strategy.seatIndex,
+      turnKey: strategy.turnKey,
+      stateRevision: strategy.stateRevision,
+      decisionPoint: strategy.decisionPoint,
+      choice: 'skip',
+      source: 'fallback',
+      fallbackReason: 'network',
+    });
+    expect(records).toHaveLength(0);
+  });
+
   test('an outcome nobody asked for, with /decide never refused, writes no row', async () => {
     const records: DecisionRecord[] = [];
     const app = createApp({ decisionLog: (line) => records.push(line) });

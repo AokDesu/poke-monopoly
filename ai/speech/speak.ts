@@ -84,6 +84,8 @@ class SpeechQuota {
   constructor(
     /** When a request last named this game, on the speaker's monotonic clock. */
     public lastUsed: number,
+    /** Where the game stands in the least recently used order: the smaller, the longer unused. */
+    public order: number,
   ) {}
 }
 
@@ -162,17 +164,28 @@ export const createSpeaker = ({
 
   const retired = new Set<string>();
 
+  /**
+   * Each request that names a game takes the next number, so the order of use is a value the game
+   * carries: a game given back its place keeps the age it had, whatever the table's own order is.
+   */
+  let useCount = 0;
+
   /** The least recently used kept game that is idle: no call out and unused for `SPEECH_GAME_IDLE_MS`. */
   const idleGame = (): string | undefined => {
     const cutoff = now() - SPEECH_GAME_IDLE_MS;
-    for (const [id, entry] of quotas) if (!entry.inFlight && entry.lastUsed <= cutoff) return id;
-    return undefined;
+    let oldest: { id: string; order: number } | undefined;
+    for (const [id, entry] of quotas) {
+      if (entry.inFlight || entry.lastUsed > cutoff) continue;
+      if (!oldest || entry.order < oldest.order) oldest = { id, order: entry.order };
+    }
+    return oldest?.id;
   };
 
   /**
    * A new game past the table size takes an idle game's place, and takes it before its gate check
    * and call: the idle game is retired at once, so two first requests racing for one idle place
    * cannot both have it, and a request that does not go out gives it back with `releaseSlot`.
+   * Its last use and its place in the order are left as they were.
    */
   const claimSlot = (): TableSlot | undefined => {
     const id = idleGame();
@@ -183,7 +196,7 @@ export const createSpeaker = ({
     return { id, quota };
   };
 
-  /** Gives back a place claimed for a request that never went out; the game is as it was, as the least recently used. */
+  /** Gives back a place claimed for a request that never went out; the game is as it was, with its own last use and order, so the next new game still retires the oldest. */
   const releaseSlot = ({ id, quota }: TableSlot) => {
     retired.delete(id);
     quotas.set(id, quota);
@@ -203,17 +216,15 @@ export const createSpeaker = ({
     const kept = quotas.get(gameId);
     const quota = kept ?? pending.get(gameId);
     if (!quota) {
-      if (quotas.size + pending.size < MAX_SPEECH_GAMES) return { quota: new SpeechQuota(now()) };
+      if (quotas.size + pending.size < MAX_SPEECH_GAMES) {
+        return { quota: new SpeechQuota(now(), ++useCount) };
+      }
       const slot = claimSlot();
       if (!slot) return { reason: 'game_limit' };
-      return { quota: new SpeechQuota(now()), slot };
+      return { quota: new SpeechQuota(now(), ++useCount), slot };
     }
     quota.lastUsed = now();
-    if (kept) {
-      // Least recently used last.
-      quotas.delete(gameId);
-      quotas.set(gameId, quota);
-    }
+    quota.order = ++useCount;
     if (quota.inFlight) return { reason: 'in_flight' };
     if (quota.calls >= config.haikuMaxCallsPerGame) return { reason: 'call_limit' };
     // The call is counted by what it reports afterwards, so reserve the estimate for it now.
@@ -274,12 +285,16 @@ export const createSpeaker = ({
           if (result.ok || result.requestSent !== false) {
             quota.calls += 1;
             quota.inputTokens += result.usage?.inputTokens ?? 0;
-          } else if (!wasKept) {
+          } else {
             // The client sent nothing (a switch or cap changed since the check, or its own hold
-            // was refused): the game never made a call, so it is not kept, and the idle game whose
-            // place it claimed stays as it was (spec §9, #64).
-            quotas.delete(gameId);
-            if (slot) releaseSlot(slot);
+            // was refused): nothing went out, so nothing counts against the window.
+            reservation?.refund();
+            if (!wasKept) {
+              // The game never made a call, so it is not kept, and the idle game whose place it
+              // claimed stays as it was (spec §9, #64).
+              quotas.delete(gameId);
+              if (slot) releaseSlot(slot);
+            }
           }
           return result;
         })

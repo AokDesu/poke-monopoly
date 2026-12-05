@@ -353,6 +353,19 @@ export const decisionOutcomeSchema = z
     choice !== undefined ? { choice, ...base } : { sellUids: sellUids!, ...base },
   );
 
+/**
+ * The identifiers of a `/decide` request the server refused (429), read from its body so the
+ * refusal is kept for that game's decision and no other (spec §6.8). Only these fields are read,
+ * with the same limits as an outcome's; anything else the body holds is dropped, never kept.
+ */
+export const refusedDecisionSchema = z.object({
+  gameId: outcomeBase.gameId,
+  seatIndex: outcomeBase.seatIndex,
+  turnKey: outcomeBase.turnKey,
+  stateRevision: outcomeBase.stateRevision,
+  decisionPoint: outcomeBase.decisionPoint,
+});
+
 const statusReason = z.enum(['disabled', 'budget_exceeded', 'missing_key']);
 
 /** The speech writer's state for the "Voice off" badge (spec §9 Haiku kill switch and caps). */
