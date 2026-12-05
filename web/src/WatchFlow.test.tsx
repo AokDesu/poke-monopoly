@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { stateHash, winner } from '../../engine/index.ts';
 import { App } from './App.tsx';
+import { PACE_TIMING } from './board/pace.ts';
 import {
   loadSave,
   META_KEY,
@@ -19,6 +20,7 @@ import { fakeServer, playOut, settingsFor, watchStore } from './test/watchGame.t
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -152,11 +154,11 @@ test('decisions made before a resume are said to be unrecorded, never counted to
 }, 60_000);
 
 /** Continue-prompt path: how a finished or half-played watched game reaches the board or results. */
-async function openSaved(store: GameStore, storage: SaveStorage) {
+function openSaved(store: GameStore, storage: SaveStorage) {
   writeSave(storage, store.getSession()!, { opponents: store.getOpponents() });
   const fresh = createGameStore();
   render(<App store={fresh} storage={storage} />);
-  await userEvent.click(screen.getByRole('button', { name: t('save.continue') }));
+  fireEvent.click(screen.getByRole('button', { name: t('save.continue') }));
   return fresh;
 }
 
@@ -165,7 +167,7 @@ test('Watch again starts a fresh game with the same setup and a new seed (§3)',
   const finished = watchStore(3, 'old-seed-1');
   await playOut(finished);
   const before = finished.getSession()!.state.config;
-  const app = await openSaved(finished, memoryStorage());
+  const app = openSaved(finished, memoryStorage());
   expect(screen.getByRole('heading', { name: t('results.heading') })).toBeTruthy();
   expect(app.getResults()).not.toBeNull();
 
@@ -187,19 +189,26 @@ test('Leave with Save keeps the game for Continue, and Continue resumes the same
   const storage = memoryStorage();
   const partial = watchStore(3);
   await playOut(partial, (steps) => steps === 25);
-  const app = await openSaved(partial, storage);
+  // Let playback advance only when the test moves the clock, not between button clicks.
+  vi.useFakeTimers();
+  const app = openSaved(partial, storage);
   expect(screen.getByRole('heading', { name: t('play.heading') })).toBeTruthy();
-  const hash = stateHash(app.getSession()!.state);
+  const initialHash = stateHash(partial.getSession()!.state);
+  expect(stateHash(app.getSession()!.state)).toBe(initialHash);
 
-  await userEvent.click(screen.getByRole('button', { name: t('watch.leave') }));
-  await userEvent.click(screen.getByRole('button', { name: t('watch.leaveSave') }));
+  await act(() => vi.advanceTimersByTimeAsync(PACE_TIMING.readable.fillerMs));
+  const hash = stateHash(app.getSession()!.state);
+  expect(hash).not.toBe(initialHash);
+
+  fireEvent.click(screen.getByRole('button', { name: t('watch.leave') }));
+  fireEvent.click(screen.getByRole('button', { name: t('watch.leaveSave') }));
   const prompt = screen.getByRole('status');
   expect(prompt.textContent).toBe(
     t('save.pendingWatched', { turn: app.getSession()!.state.globalTurnNo }),
   );
   expect(storage.data.has(SAVE_KEY)).toBe(true);
 
-  await userEvent.click(screen.getByRole('button', { name: t('save.continue') }));
+  fireEvent.click(screen.getByRole('button', { name: t('save.continue') }));
   expect(screen.getByRole('heading', { name: t('play.heading') })).toBeTruthy();
   expect(stateHash(app.getSession()!.state)).toBe(hash);
 }, 60_000);
@@ -209,7 +218,7 @@ test('Leave with End discards the game and its save (§3)', async () => {
   const storage = memoryStorage();
   const partial = watchStore(2);
   await playOut(partial, (steps) => steps === 10);
-  const app = await openSaved(partial, storage);
+  const app = openSaved(partial, storage);
 
   await userEvent.click(screen.getByRole('button', { name: t('watch.leave') }));
   await userEvent.click(screen.getByRole('button', { name: t('watch.leaveEnd') }));

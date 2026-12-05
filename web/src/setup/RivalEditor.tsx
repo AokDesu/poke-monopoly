@@ -36,8 +36,8 @@ interface RivalEditorProps {
   name: string;
   rival: OpponentChoice;
   classes: readonly ClassOption[];
-  /** Who holds a class, as a label, or undefined when it is free: a held class is greyed with the reason. */
-  holderOf: (classId: string) => string | undefined;
+  /** Explain why a class is unavailable, or return undefined if it can be chosen. */
+  classDisabledReason: (classId: string) => string | undefined;
   classTitle: string;
   starterTitle: string;
   onChange: (patch: Partial<OpponentChoice>) => void;
@@ -51,7 +51,7 @@ export function RivalEditor({
   name,
   rival,
   classes,
-  holderOf,
+  classDisabledReason,
   classTitle,
   starterTitle,
   onChange,
@@ -62,35 +62,30 @@ export function RivalEditor({
     <div className="mt-6">
       <Section title={classTitle} small>
         <ul className="grid gap-6 lg:grid-cols-2">
-          {playable.map((option) => {
-            const holder = holderOf(option.id);
-            return (
-              <li key={option.id}>
-                <ChoiceRadio
-                  name={`${name}-class`}
-                  value={option.id}
-                  checked={rival.classId === option.id}
-                  art={
-                    <SpeciesArt
-                      speciesIds={option.starterSpeciesIds}
-                      spin={rival.classId === option.id}
-                    />
-                  }
-                  title={className(option.id)}
-                  description={classPassive(option.id)}
-                  disabledReason={
-                    holder === undefined ? undefined : t('opponents.classTaken', { holder })
-                  }
-                  onSelect={() =>
-                    onChange({
-                      classId: option.id,
-                      starterSpeciesId: option.starterSpeciesIds[0]!,
-                    })
-                  }
-                />
-              </li>
-            );
-          })}
+          {playable.map((option) => (
+            <li key={option.id}>
+              <ChoiceRadio
+                name={`${name}-class`}
+                value={option.id}
+                checked={rival.classId === option.id}
+                art={
+                  <SpeciesArt
+                    speciesIds={option.starterSpeciesIds}
+                    spin={rival.classId === option.id}
+                  />
+                }
+                title={className(option.id)}
+                description={classPassive(option.id)}
+                disabledReason={classDisabledReason(option.id)}
+                onSelect={() =>
+                  onChange({
+                    classId: option.id,
+                    starterSpeciesId: option.starterSpeciesIds[0]!,
+                  })
+                }
+              />
+            </li>
+          ))}
         </ul>
         {rivalClass && rivalClass.starterSpeciesIds.length > 1 && (
           <StarterPicker

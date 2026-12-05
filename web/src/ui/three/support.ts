@@ -1,7 +1,27 @@
 import { useSyncExternalStore } from 'react';
 
-/** jsdom (tests) and old browsers have no WebGL 2: callers show their 2D fallback instead. */
-export const hasWebGl = () => typeof WebGL2RenderingContext !== 'undefined';
+let webGlAvailable: boolean | undefined;
+
+/** Exposing the API does not mean the browser can create a context (for example, --disable-webgl). */
+export function hasWebGl(): boolean {
+  if (typeof WebGL2RenderingContext === 'undefined') return false;
+  if (webGlAvailable === undefined) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('webgl2', {
+        antialias: true,
+        powerPreference: 'low-power',
+      });
+      webGlAvailable = context !== null;
+      // Give back the probe's context slot before a scene creates its own.
+      context?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      webGlAvailable = false;
+    }
+  }
+  return webGlAvailable;
+}
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
