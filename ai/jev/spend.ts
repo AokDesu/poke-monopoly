@@ -339,20 +339,161 @@ export const dailyBudgetFromEnv = (
   return budget;
 };
 
-/** A ledger over the usage log file: it reads every earlier line and appends each new one. */
+/** Most tokens an unreadable line is read to show: twelve digits, so a damaged number cannot overflow the sums. */
+const MAX_SALVAGED_TOKENS = 999_999_999_999;
+
+/** The date of an unreadable line that shows none: far in the past, so it counts toward the total cap and no day's budget. */
+const UNKNOWN_TIME = '1970-01-01T00:00:00.000Z';
+
+/** What a line that is not a valid usage line still shows, from its own text or its own fields. */
+interface Shown {
+  /** `haiku` or `jev` when the line names its provider (or, for Jev, is plainly a Jev line); `undefined` when it does not say. */
+  provider: UsageProvider | undefined;
+  time: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+const salvaged = (raw: string, key: string): number => {
+  const found = new RegExp(`"${key}"\\s*:\\s*(\\d{1,12})`).exec(raw)?.[1];
+  return found === undefined ? 0 : Number(found);
+};
+
+/** The line's own `time`, when it is still a readable UTC timestamp; otherwise the fixed past date, never now. */
+const salvagedTime = (raw: string): string => {
+  const found = /"time"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)"/.exec(
+    raw,
+  )?.[1];
+  return found !== undefined && !Number.isNaN(Date.parse(found)) ? found : UNKNOWN_TIME;
+};
+
+/** Text recovery, for a line that is not JSON (a write cut short, debris): the only way to read what it shows. */
+const showFromText = (raw: string): Shown => ({
+  provider: /"provider"\s*:\s*"haiku"/.test(raw)
+    ? 'haiku'
+    : // `provider` is the second key, ahead of `gameId`: a line past it with no provider is Jev's.
+      /"gameId"/.test(raw) && !/"provider"/.test(raw)
+      ? 'jev'
+      : undefined,
+  time: salvagedTime(raw),
+  inputTokens: salvaged(raw, 'inputTokens'),
+  outputTokens: salvaged(raw, 'outputTokens'),
+});
+
+const tokensShown = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(Math.ceil(value), MAX_SALVAGED_TOKENS)
+    : 0;
+
+/**
+ * What a line shows when it is intact JSON that the usage schema still rejects (a field this
+ * version does not know, a wrong type): its own top-level fields, never text matched inside a
+ * nested value, and its `time` kept only when the regular decoder's ISO schema accepts it.
+ */
+const showFromJson = (fields: Record<string, unknown>): Shown => {
+  const time = usageLineSchema.shape.time.safeParse(fields.time);
+  const provider = USAGE_PROVIDERS.find((name) => name === fields.provider);
+  return {
+    provider: provider ?? (fields.provider === undefined && 'gameId' in fields ? 'jev' : undefined),
+    time: time.success ? time.data : UNKNOWN_TIME,
+    inputTokens: tokensShown(fields.inputTokens),
+    outputTokens: tokensShown(fields.outputTokens),
+  };
+};
+
+const show = (raw: string): Shown => {
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return showFromText(raw);
+  }
+  return showFromJson(
+    typeof json === 'object' && json !== null && !Array.isArray(json)
+      ? (json as Record<string, unknown>)
+      : {},
+  );
+};
+
+/**
+ * Spec §9: lines the log holds that are not valid usage lines (a write cut short by a crash, a line
+ * damaged by hand, a field this version does not know) were still spend, so they are counted, never
+ * dropped. Each counts as a request at least the size of the configured estimate, or the tokens it
+ * still shows when that is more; one that does not say it is Haiku's is counted at the dearer of
+ * the two providers. Each keeps the `time` it still shows, so the daily budget counts it on its own
+ * day, and one that shows none is dated 1970: it counts toward the total cap and no day's budget,
+ * and a restart never moves it to today. A line that is whole JSON is read by its top-level fields;
+ * only one that is not JSON is read from its text.
+ */
+export const unreadableLines = (
+  text: string,
+  invalid: readonly number[],
+  config: SpendConfig = SPEND_CONFIG,
+): UsageLine[] => {
+  const rows = text.split('\n');
+  const make = (provider: UsageProvider, shown: Shown): UsageLine => {
+    const estimate =
+      provider === 'jev'
+        ? config.estimatedInputTokensPerRequest
+        : config.estimatedHaikuInputTokensPerRequest;
+    return {
+      time: shown.time,
+      ...(provider === 'haiku' && { provider }),
+      gameId: 'unreadable',
+      requestId: null,
+      model: '',
+      inputTokens: Math.max(estimate, shown.inputTokens),
+      outputTokens: Math.max(
+        provider === 'jev' ? 0 : config.estimatedHaikuOutputTokensPerRequest,
+        shown.outputTokens,
+      ),
+      latencyMs: 0,
+      status: 'unreadable',
+      turnKey: '',
+      decision: 0,
+      decisionMs: 0,
+      estimated: true,
+    };
+  };
+  return invalid.map((number) => {
+    const shown = show(rows[number - 1] ?? '');
+    if (shown.provider) return make(shown.provider, shown);
+    const [jev, haiku] = [make('jev', shown), make('haiku', shown)];
+    return costUsd(haiku, config) > costUsd(jev, config) ? haiku : jev;
+  });
+};
+
+/**
+ * A ledger over the usage log file: it reads every earlier line and appends each new one. A line it
+ * cannot read is counted as spend (`unreadableLines`) and warned about by number, never by content.
+ * A log whose last line was cut short gets a newline before the next line, so that one is not
+ * joined to the debris and lost with it.
+ */
 export const openUsageLedger = (
   path: string = USAGE_LOG_PATH,
   options: Omit<SpendLedgerOptions, 'lines' | 'append'> = {},
-): SpendLedger =>
-  new SpendLedger({
+): SpendLedger => {
+  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const { lines, invalid } = parseUsageLog(text);
+  const warn = options.warn ?? ((message: string) => console.warn(message));
+  if (invalid.length > 0) {
+    warn(
+      `The usage log has ${invalid.length} line(s) that cannot be read (line ${invalid.slice(0, 5).join(', ')}` +
+        `${invalid.length > 5 ? ', ...' : ''}); each is counted as spend (spec §9).`,
+    );
+  }
+  let mend = text !== '' && !text.endsWith('\n');
+  return new SpendLedger({
     dailyBudgetThb: dailyBudgetFromEnv(),
     ...options,
-    lines: readUsageLog(path).lines,
+    lines: [...lines, ...unreadableLines(text, invalid, options.config)],
     append: (line) => {
       mkdirSync(dirname(path), { recursive: true });
-      appendFileSync(path, `${JSON.stringify(line)}\n`);
+      appendFileSync(path, `${mend ? '\n' : ''}${JSON.stringify(line)}\n`);
+      mend = false;
     },
   });
+};
 
 let processLedger: SpendLedger | undefined;
 

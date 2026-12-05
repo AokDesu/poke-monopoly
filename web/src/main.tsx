@@ -1,3 +1,5 @@
+// Before anything that builds a zod schema: see zodConfig.ts.
+import './zodConfig.ts';
 import '@fontsource/fredoka/latin-500.css';
 import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/nunito/latin-400.css';
