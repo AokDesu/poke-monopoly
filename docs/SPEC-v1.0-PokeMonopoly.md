@@ -779,6 +779,7 @@ Each layer covers what the one below misses.
   - **Decided: two levels, Easy and Normal.** Hard is cut from the UI. The duel did not show that Hard beats Normal (score difference +0.003, 95% interval −0.049 to 0.056), so this is no gain, not low power. The result and its checks are in `docs/experiments/g2-hard-vs-normal.md`.
 - **Deliverables:**
   - 1,000 policy-only games, 100 Jev-in-the-loop games and the exploit policies.
+    - **Decided (stream B owner, #62):** the 792-game G2 duel (2 seats, Greedy, no live Sell question) stands in for the 100 Jev-in-the-loop games. Three- and four-seat and non-Greedy Jev games were not run.
   - Tune on training seeds and evaluate on held-out seeds.
   - Personality, chat and memory scenarios.
   - User playtest with 5–8 people on the build that has the play-screen redesign and the Deal Card screen.

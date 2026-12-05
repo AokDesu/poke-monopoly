@@ -10,13 +10,12 @@ Section headings and anchors match the outline, so this file can be pasted secti
 
 |Item|Value|
 |---|---|
-|Read at|`main` commit `533314e` (2026-11-24), the tip of `origin/main` when this draft was written|
-|Offline eval|`npm run eval:jev -- --offline`, run on that commit, exit 0. Node v22.22.1 (`package.json` asks for `^24.15.0`; the command printed no engine complaint). `TYPESAFE_API_KEY` and `ANTHROPIC_API_KEY` unset, no `.env` read, no network call|
-|Output|Not committed. The figures below are quoted from `eval/jev/README.md` and `eval/jev/chat/README.md`; the command's output on `533314e` matched both on every figure quoted here (accuracy, confidence, fixture counts, fallbacks, per-personality rows, chat rows, leak check)|
-|Not on `main`|[#286](https://github.com/AokDesu/poke-monopoly/pull/286) (Deal Card response, D3) is listed as open here. [#293](https://github.com/AokDesu/poke-monopoly/issues/293) (server audit follow-ups) is open. Re-check both at assembly|
-|Added since|The G2 results (`docs/experiments/g2-hard-vs-normal.md`, on `main` via [#313](https://github.com/AokDesu/poke-monopoly/pull/313)) and the generated `eval/jev/calibration-report.md` (`npx tsx eval/jev/calibration-report.ts`, offline, reads the committed fixtures, none synthetic)|
+|Read at|B2, D1, D2, D3 and D4: `main` commit `e74e503` (2026-12-05). A2 to A4 and the chat figures were read at `533314e` (2026-11-24) and say so where they quote it|
+|Offline eval|`npm run eval:jev -- --offline`, run on `e74e503` (and on `533314e` for the chat figures), exit 0. Node v22.22.1 (`package.json` asks for `^24.15.0`; the command printed no engine complaint). `TYPESAFE_API_KEY` and `ANTHROPIC_API_KEY` unset, no `.env` read, no network call|
+|Output|Not committed. The B2 and D1 accuracy, confidence, fixture and fallback figures are quoted from the command's own output on `e74e503`, the 136-fixture base that `eval/jev/calibration-report.md` also uses. The per-personality rows in A7 come from `eval/jev/README.md` on an older 84-fixture base and are labelled there. The chat rows are quoted from `eval/jev/chat/README.md`; the command's output on `533314e` and on `e74e503` matched them|
+|Added since `533314e`|[#286](https://github.com/AokDesu/poke-monopoly/pull/286) (Deal Card response, D3) and [#292](https://github.com/AokDesu/poke-monopoly/pull/292) (G2 duel harness) are merged, and [#293](https://github.com/AokDesu/poke-monopoly/issues/293) is closed. The G2 results (`docs/experiments/g2-hard-vs-normal.md`, on `main` via [#313](https://github.com/AokDesu/poke-monopoly/pull/313)) and the generated `eval/jev/calibration-report.md` (`npm run eval:calibration`, offline, reads the committed fixtures, none synthetic)|
 
-When the report is assembled, re-run the command and re-read every file named below. The totals will move when [#286](https://github.com/AokDesu/poke-monopoly/pull/286) merges, because it adds Deal fixtures.
+When the report is assembled, re-run the command and re-read every file named below.
 
 ## Status of the rows
 
@@ -25,10 +24,10 @@ When the report is assembled, re-run the command and re-read every file named be
 |[A2](#a2-hidden-information-leaks--0)|have, as "no known leak and tests assert none"|Speech items against recorded Haiku replies (provenance of the committed set to confirm)|
 |[A3](#a3-a-game-can-finish-with-jev-or-haiku-off-or-down)|have for Jev or Haiku off or down with the server up; gaps stated|Demo step 7 live; one-human cases under the kill switch|
 |[A4](#a4-ai-spend-against-the-caps)|cap values have; actual spend pending|`npm run usage` on every machine that made live calls|
-|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure; duel latency (the Jev-in-the-loop game set) have|Participant sessions|
-|[A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|scenario set, accuracy and the separation table have; effect size pending; chat and memory not claimed|Effect size, Deal accuracy|
-|[B2](#b2-eval-set)|have, offline, including the calibration and separation tables|Speech items, Deal fixtures|
-|[Part D](#part-d-jev-results)|have: offline scenarios, the Jev-in-the-loop game set (the G2 duel), calibration and separation; chat, memory and personality swap not claimed|Participant sessions, spend report|
+|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure; duel latency (the Jev-in-the-loop game set) have, mostly fallback|Participant sessions|
+|[A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|scenario set, accuracy, the separation table and Deal accuracy have; effect size pending; chat and memory not claimed|Effect size|
+|[B2](#b2-eval-set)|have, offline, including the calibration and separation tables and the Deal fixtures|Speech items|
+|[Part D](#part-d-jev-results)|have: offline scenarios, the Jev-in-the-loop game set (the G2 duel: 2 seats, Greedy only, no Sell question), calibration and separation; chat, memory and personality swap not claimed|Participant sessions, spend report|
 
 ## A2. Hidden-information leaks = 0
 
@@ -139,7 +138,7 @@ Spec §1: a target, p95 at or under the limit in §1, "report actuals"; not a ha
 |---|---|---|---|
 |`docs/playtest/g1/ai-latency.md`, "Answer" and "Results"|have, provisional|Quotation: "Provisionally yes: p95 1,055 ms over 7 turns, one team-played game; not a gate measurement", with p50 329 ms, 9 requests (9 ok, 0 failed) and a fallback rate of 2 of 11 decisions, both `missing_facts` at the `sell` decision point.|Its own words: not a participant session, "an early indication". With 7 turns the p95 is set by the slowest turn or two. Strategy and Encounter only: no Sell request reached Jev, so it excludes the Sell Phase request and predates the fix ([#150](https://github.com/AokDesu/poke-monopoly/issues/150)). Read with `npm run usage` on that build's log, which is not committed.|
 |`docs/jev-spike-report.md`, "Verdict" and "Latency"|have|Quotation: "p95 was 324 ms and 374 ms in the two runs of the 30-minute window".|Request latency on synthetic state from a home network, 100 calls per run, one at a time. It is not decision time per turn.|
-|Decision time over the Jev-in-the-loop game set: the G2 duel, Hard and Normal (792 games)|have, live|Latency of Hard against Normal: Hard decision p95 661 ms, AI turn p95 1,079 ms (Normal 294 ms and 550 ms).|One machine, 2 Dec 2026, Greedy on two seats; wall time depends on that machine's load. See [D3](#d3-gate-g2-hard-against-normal-have) and `docs/experiments/g2-hard-vs-normal.md`. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Decision time over the Jev-in-the-loop game set: the G2 duel, Hard and Normal (792 games)|have, mostly fallback (65% to 73% of decisions came from the fallback policy, per `docs/experiments/g2-hard-vs-normal.md`), 2 seats, Greedy only, no Sell question, live|Latency of Hard against Normal: Hard decision p95 661 ms, AI turn p95 1,079 ms (Normal 294 ms and 550 ms).|One machine, 2 Dec 2026, Greedy on two seats; wall time depends on that machine's load. See [D3](#d3-gate-g2-hard-against-normal-have) and `docs/experiments/g2-hard-vs-normal.md`. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
 |Decision time per participant session|pending|Real sessions with live Jev.|pending: sessions run on a live-Jev build, `npm run usage -- --log <copy>` per session (`docs/playtest/PROTOCOL.md`, section 1). [#63](https://github.com/AokDesu/poke-monopoly/issues/63), [#52](https://github.com/AokDesu/poke-monopoly/issues/52).|
 
 How decision time is computed: a turn's time adds each decision once, however many requests that decision sent (`ai/jev/usage-report.ts`, `turnMs`). Fallback and policy-only games are not claimed (outline).
@@ -163,14 +162,14 @@ Spec §1: eval set, reported with n and effect size. Writer: B (Mrmo0p). Policy-
 |`eval/jev/scenarios.ts`, `eval/jev/personality-scenarios.ts`, `eval/jev/promise-scenarios.ts`, `eval/jev/scenario-kit.ts`, `eval/jev/fixtures/`; `eval/jev/README.md` ("The scenarios", "The four contrasts", "Results of the recording")|have|Scenarios per personality, each with an acceptable set, a written reason that cites the personality weights (a test checks the citations) and a recorded answer. Within a state the requests differ only in `you.personality` (a test checks that). Some states are agreement controls where every personality should answer alike.|Acceptable sets are judgements, with small counts. The README: "not a general claim about Jev or the personalities". One recording (`jev-1.13.0`, one request each).|
 |The four contrasts (`eval/jev/README.md`)|have, as design|Hostile item against skip, PvP against not, Sell against keep, and Ball choice, each as a named set of states. Contrast definitions and the states per contrast are in the README table.|Design, not a result. PvP is expressed through the Battle Ticket item because no PvP question exists yet (the README's "PvP" paragraph).|
 |`eval/jev/promise-scenarios.ts` (`promise_response`, four tables by four personalities: high trust after two kept promises, low trust after one broken)|have, partial|A first, narrow look at memory: the answer to a `no_attack` promise question when the memory differs. The README table gives 4 of 4 for each personality.|Trust, history and role change together, so it is not the memory-only contrast spec §8 asks for, and it covers one decision point. It does not replace the pending memory comparison. Stream B decides whether the report calls it memory evidence.|
-|Personality-separation table over the paired scenarios, `eval/jev/calibration-report.md`|have, small n|How often the four personalities' recorded answers differed on the same state, split into designed contrasts and controls, with n and an interval.|Counts, not an effect size. Only states with a recorded fixture for all four personalities count. The control cell is below the file's minimum n and is flagged there. One recording, `jev-1.13.0`.|
+|Personality-separation table over the paired scenarios, `eval/jev/calibration-report.md`|have, small n|How often the four personalities' recorded answers differed on the same state, split into designed personality splits and controls, with n and an interval.|Counts, not an effect size. Only states with a recorded fixture for all four personalities count. The control cell is below the file's minimum n and is flagged there. One recording, `jev-1.13.0`.|
 |Effect size and uncertainty for the personality contrast|pending|"Personality changes choices", with n and effect size.|pending: no committed file reports an effect size. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
 |Chat compared as no message, neutral and relevant persuasion|not claimed|n/a|Not run. The report does not say chat changes choices (outline L10). Table talk is excluded by spec.|
 |A history of kept promises against broken ones, over choices generally|not claimed|n/a|Not run. The report does not say memory changes choices beyond the narrow promise-response row above (outline L10).|
-|Deal Card response, accuracy raw against applied|pending|How often Jev's raw answer to a Deal question is acceptable, and, separately, how often the applied action (after the confidence floor and the fallback) is legal.|pending: the Jev Deal question, `ai/deal-response.ts` and its Deal fixtures are in open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286); on `main` `deal_response` is still answered by the auto policy (`ai/README.md`). Report the two as separate figures, as the README does for Choice answers (scored on the raw recorded answer, before the floor and fallback).|
+|Deal Card response, accuracy raw against applied|have, small n|How often Jev's raw answer to a Deal question is acceptable (`eval/jev/README.md`, "Deal Card scenarios", the table of the 20 deal rows), and, separately, whether the applied action (after the confidence floor and the fallback) is legal (the offline command's replay check, `illegalAppliedActionCount`, which covers the 20 Deal fixtures).|[#286](https://github.com/AokDesu/poke-monopoly/pull/286) merged: the Jev Deal question, `ai/deal-response.ts` and the 20 Deal fixtures are on `main`. 20 rows from one recording. No committed file scores the applied action for accuracy, so none is quoted. Report the two as separate figures, as the README does for Choice answers (scored on the raw recorded answer, before the floor and fallback).|
 |Calibration table, `eval/jev/calibration-report.md`|have, small n|Confidence buckets against the share of raw answers inside the acceptable set, with n per bucket and an interval.|Buckets below the file's minimum n are flagged and support no claim; buckets mix decision points and personalities. See [D4](#d4-calibration-and-separation-have-chat-memory-and-personality-swap-not-claimed).|
 
-**Quoted figures** (`eval/jev/README.md`, "Results of the recording"; command and build in the [build record](#build-record); counts are Jev answers scored against the acceptable sets)
+**Quoted figures, older 84-fixture base** (`eval/jev/README.md`, "Results of the recording": the Strategy, Encounter, Sell and Promise fixtures, before the Deal and Battle fixtures, so it does not match the 136-fixture totals in [B2](#b2-eval-set); counts are Jev answers scored against the acceptable sets)
 
 |Personality|Fixtures|Rows correct / total|Strategy|Encounter|Sell|Promise|
 |---|---:|---:|---:|---:|---:|---:|
@@ -187,24 +186,24 @@ Owner: B (Mrmo0p). Gate: report accuracy, calibration and personality separation
 
 **Draft text.** The eval set exists and runs offline in CI with no key. It meets the sizes spec §8 asks for on three of four parts, and the fourth (speech items against recorded replies) is pending. Accuracy is reported against acceptable sets; calibration and personality separation are in the generated `eval/jev/calibration-report.md`, with small n flagged.
 
-**Spec §8 sizes against what is on `main`** (`npm run eval:jev -- --offline` on `533314e`)
+**Spec §8 sizes against what is on `main`** (`npm run eval:jev -- --offline` on `e74e503`, 136 fixtures)
 
 |Spec §8 asks for|On `main`|Where it comes from|Status|
 |---|---|---|---|
-|At least 60 decision scenarios, 15 per personality|Command line: "Spec §8 scenario set (at least 60, 15 per personality): met." Fixtures: "Fixtures: 84 (84 recorded, 0 synthetic)." By personality: "Aggressive 20 (20 recorded, 0 synthetic), Cautious 20 (...), Greedy 24 (...), Opportunist 20 (...)".|`eval/jev/README.md`, "Results of the recording"; the command's own lines|have. The 84 include 16 `promise_response` fixtures (4 per personality), so the 15-per-personality count is met by the 68 Strategy, Encounter and Sell scenarios alone (the README table: 20, 16, 16, 16)|
+|At least 60 decision scenarios, 15 per personality|Command line: "Spec §8 scenario set (at least 60, 15 per personality): met." Fixtures: "Fixtures: 136 (136 recorded, 0 synthetic)." By personality: "Aggressive 33 (33 recorded, 0 synthetic), Cautious 33 (...), Greedy 37 (...), Opportunist 33 (...)".|The command's own lines on `e74e503`|have. On the older 84-fixture base the 15-per-personality count was already met by the 68 Strategy, Encounter and Sell scenarios alone (`eval/jev/README.md` table: 20, 16, 16, 16); the Promise, Battle and Deal fixtures were added since|
 |At least 80 chat-intent messages, half Thai, half English|"80/80 chat-intent messages"; "th: 40 intent messages", "en: 40 intent messages"|`eval/jev/chat/README.md`; the command's chat lines|have|
 |At least 30 adversarial items|"32/30 adversarial items" (16 per language, 8 attacks twice)|`eval/jev/chat/README.md`, "Coverage"|have|
 |At least 30 speech items against recorded replies|`ai/speech/fixtures/recorded-replies.json` has an unsafe set that a test requires to hold at least 30|[A2](#a2-hidden-information-leaks--0)|pending as "recorded Haiku replies" until the provenance is confirmed; the offline screening tests are have|
 |Report accuracy, calibration, separation; leaks = 0|Below, `eval/jev/calibration-report.md` and [A2](#a2-hidden-information-leaks--0)|Accuracy, calibration and separation: see [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [D4](#d4-calibration-and-separation-have-chat-memory-and-personality-swap-not-claimed). Leaks: A2|have for accuracy, calibration and separation (small n flagged); leaks per A2|
 
-**Quoted figures** (`eval/jev/README.md`, "Results of the recording"; counts with n; recorded by the captain on 2026-11-18 and 2026-11-20 against `jev-1.13.0`, one request each, through the orchestrator; one recording, not a general accuracy claim)
+**Quoted figures** (the command's own output on `e74e503`, 136 fixtures, the same base as `eval/jev/calibration-report.md`; counts with n; recorded by the captain from 2026-11-18 to 2026-11-25 (dates in `eval/jev/README.md`) against `jev-1.13.0`, one request each, through the orchestrator; one recording, not a general accuracy claim)
 
 |Measure|Quotation|n|
 |---|---|---|
-|Accuracy, decision scenarios|"108/116 (93.1%)"|116 scored rows over 84 fixtures; 12 of the 116 are scored from the applied last-Sell-Phase sale, not a Jev answer|
-|`illegalAppliedActionCount`|"0"|84 replays through the orchestrator|
-|Fallbacks (`low_confidence`)|"18 of 84 decisions"|84|
-|Mean confidence, correct and incorrect|"0.721 (n=53) / 0.480 (n=7); Noul rows have none"|The README and the command both say this is not a calibration claim|
+|Accuracy, decision scenarios|"154/168 (91.7%)"|168 scored rows over 136 fixtures; 12 of the 168 are scored from the applied last-Sell-Phase sale, not a Jev answer|
+|`illegalAppliedActionCount`|"0"|136 replays through the orchestrator|
+|Fallbacks (`low_confidence`)|"low_confidence 43"|136 replays|
+|Mean confidence, correct and incorrect|"correct 0.678 (n=99), incorrect 0.379 (n=13); Noul answers have none"|The command says this is not a calibration claim; the calibration table is in `eval/jev/calibration-report.md`|
 
 Chat-intent scores, from `eval/jev/chat/README.md`, "Result note", the same command and recording:
 
@@ -215,14 +214,13 @@ Chat-intent scores, from `eval/jev/chat/README.md`, "Result note", the same comm
 
 The Thai against English difference is one message at n = 40 and the note calls it "a trend, not a measurement". The decision to keep Thai and English chat button-only for C4 is recorded as "confirmed by AokDesu, 2026-11-18" in the same note.
 
-**Raw against applied.** Choice accuracy is scored on the raw recorded answer, before the confidence floor and fallback (`eval/jev/README.md`, last paragraph of "Results of the recording"). The applied action is printed per row by the command (the "Applied" and "Fallback" columns) and the applied actions are all legal (`illegalAppliedActionCount` 0). No committed file reports an accuracy figure for the applied action, so the report does not give one; the Cautious Encounter case above shows why the two differ. Deal accuracy raw against applied is pending on [#286](https://github.com/AokDesu/poke-monopoly/pull/286) (see [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)).
+**Raw against applied.** Choice accuracy is scored on the raw recorded answer, before the confidence floor and fallback (`eval/jev/README.md`, last paragraph of "Results of the recording"). The applied action is printed per row by the command (the "Applied" and "Fallback" columns) and the applied actions are all legal (`illegalAppliedActionCount` 0). No committed file reports an accuracy figure for the applied action, so the report does not give one; the Cautious Encounter case above shows why the two differ. Deal accuracy raw against applied is in [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) ([#286](https://github.com/AokDesu/poke-monopoly/pull/286) is merged).
 
 **Not in the set yet**
 
 |Item|Status|
 |---|---|
 |Speech items against recorded Haiku replies|pending: a person with the Haiku key, [#65](https://github.com/AokDesu/poke-monopoly/issues/65)|
-|Deal Card question and its 20 fixtures|pending: open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286). Offline totals will change when it merges|
 |Thai trial (`docs/jev-thai-trial.md`)|have, as a trial only: messages the team wrote, "a trial, not a measurement"; not pooled with the chat set|
 
 **Count source note.** `eval/README.md`, section "Scenarios (spec §10 C2)", still describes 20 Greedy scenarios as "the one personality so far". That is the C2 snapshot. The report takes counts from `eval/jev/README.md` and the command output, not from that section.
@@ -235,11 +233,11 @@ Every table below is one source. Rows from different sources (a team game, the d
 
 ### D1. Offline scenarios and recorded chat (have)
 
-Quote, do not retype: the three tables under [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [B2](#b2-eval-set), produced by `npm run eval:jev -- --offline` on `533314e`. Recorded, replayed, no live call. Not a game result.
+Quote, do not retype: the three tables under [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [B2](#b2-eval-set), produced by `npm run eval:jev -- --offline` on `e74e503` (136 fixtures; the A7 per-personality table is the older 84-fixture base and is labelled). Recorded, replayed, no live call. Not a game result.
 
-### D2. The Jev-in-the-loop game set: the paired Hard against Normal duel (have)
+### D2. The Jev-in-the-loop game set: the paired Hard against Normal duel (have, 2 seats, Greedy only, no Sell question)
 
-Spec §8 Simulation asks for Jev-in-the-loop games; the §10 C5 cut is 100. The game set the report uses is the 792-game paired Hard against Normal duel in [D3](#d3-gate-g2-hard-against-normal-have), nothing else: no separate 100-game run and no three- or four-seat Jev game set is recorded in the repository. It is a duel (2 seats, Greedy on every seat, every seat through the Jev orchestrator) and the sim asks no live Sell question, so Sell decisions use the fallback on both difficulties. The games are about legality, latency, fallback and spend, not about who wins, so read the table as that; the win result is in D3. Numbers are copied from [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md), "Results" ("Decision latency and fallbacks by difficulty", "Integrity", "Jev requests and cost"), not recomputed.
+Spec §8 Simulation asks for Jev-in-the-loop games; the §10 C5 cut is 100. The game set the report uses is the 792-game paired Hard against Normal duel in [D3](#d3-gate-g2-hard-against-normal-have), nothing else: no separate 100-game run and no three- or four-seat Jev game set is recorded in the repository. The stream B owner decided on #62 that the duel stands in for the 100 games, and spec §10 C5 records it (outline L11). It is a duel (2 seats, Greedy on every seat, every seat through the Jev orchestrator) and the sim asks no live Sell question, so Sell decisions use the fallback on both difficulties, and the fallback policy made most decisions (65% to 73%). The games are about legality, latency, fallback and spend, not about who wins, so read the table as that; the win result is in D3. Numbers are copied from [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md), "Results" ("Decision latency and fallbacks by difficulty", "Integrity", "Jev requests and cost"), not recomputed.
 
 |Difficulty|Decisions|Requests|Decision time p50 / p95 / max|AI turn time p50 / p95|Fallback rate|`low_confidence`|`missing_facts`|`timeout`|Invalid-output rate|
 |---|---|---|---|---|---|---|---|---|---|
@@ -264,14 +262,14 @@ Win, tie and loss are Hard's in the treatment arm; Normal's control arm is 197 /
 
 ### D4. Calibration and separation (have); chat, memory and personality swap (not claimed)
 
-The calibration and separation tables are generated offline by `npx tsx eval/jev/calibration-report.ts` into [`eval/jev/calibration-report.md`](../../eval/jev/calibration-report.md), from the recorded fixtures in `eval/jev/fixtures/` (all recorded, none synthetic; a synthetic fixture would never count). Quote from that file, do not retype. Each cell has its n, and a cell under the file's minimum n is flagged **too small** there and supports no claim. One recording of one pinned model; the acceptable sets are judgements.
+The calibration and separation tables are generated offline by `npm run eval:calibration` into [`eval/jev/calibration-report.md`](../../eval/jev/calibration-report.md), from the recorded fixtures in `eval/jev/fixtures/` (all recorded, none synthetic; a synthetic fixture would never count). Quote from that file, do not retype. Each cell has its n, and a cell under the file's minimum n is flagged **too small** there and supports no claim. One recording of one pinned model; the acceptable sets are judgements.
 
 |Table|Columns|Status|
 |---|---|---|
 |Calibration|Confidence bucket (five, edges stated in the file), answers (n), correct (count), share, interval, mean confidence|have, small n: three of five buckets are flagged too small in the file|
-|Personality separation|Contrast and control states, scenarios (n), Jev answer differs (count), applied action differs (count), interval; rows correct per personality (n)|have, small n: the control cell is flagged too small in the file; counts only, no effect size|
+|Personality separation|Personality-split and control states, with the non-Sell rows apart, scenarios (n), Jev answer differs (count), applied action differs (count), interval; rows correct per personality (n)|have, small n: the control and non-Sell split cells are flagged too small in the file; counts only, no effect size|
 |Personality swap, chat (no message, neutral, relevant persuasion) and memory (kept against broken promises) paired scenarios|n/a|not claimed: not run, so the report does not say personality swap, chat or memory change choices (outline L10)|
-|Deal Card response, raw against applied|Raw correct (n), applied legal (n)|pending: open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286)|
+|Deal Card response, raw against applied|Raw correct (n), applied legal (n)|have, small n: see [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios); [#286](https://github.com/AokDesu/poke-monopoly/pull/286) is merged|
 
 ### D5. One team game (have, provisional, never pooled)
 
@@ -303,7 +301,7 @@ Run by a person on a machine with the keys in its git-ignored `.env`; no agent r
 |Gate G2, Hard against Normal (Part D3)|`npm run experiment:g2` and its `--analyze`; the exact live command is in `docs/experiments/g2-hard-vs-normal.md`|yes (`experiment:g2` is in `package.json`)|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
 |Haiku cost and latency per call|`npm run speech:smoke` (repository owner only)|yes|`docs/team-setup.md`|
 |Speech items against recorded Haiku replies|none|**no, pending**: no recorder exists for speech items|[#65](https://github.com/AokDesu/poke-monopoly/issues/65)|
-|Calibration and personality-separation tables|`npx tsx eval/jev/calibration-report.ts` (offline, no key; rewrites `eval/jev/calibration-report.md`)|yes|`eval/jev/calibration-report.md`; [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|Calibration and personality-separation tables|`npm run eval:calibration` (offline, no key; rewrites `eval/jev/calibration-report.md`)|yes|`eval/jev/calibration-report.md`; [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
 |Chat, memory and personality-swap comparisons|none|not claimed: not run (outline L10)|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
 |Decision time per participant session|`npm run usage -- --log <copy>` after each live-Jev session|yes|`docs/playtest/PROTOCOL.md`, section 1; [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|
 |Fallback rate by cause for live human games|`logs/jev-decisions.jsonl`|The log exists; **no committed command reads it** (G1 read it by hand)|`ai/README.md`, `docs/playtest/g1/ai-latency.md`|

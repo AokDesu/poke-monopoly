@@ -9,7 +9,7 @@ import { DEFAULT_FIXTURES, parseFixture, readJson, runOffline, type EvalRow } fr
 // Jev answers only. Offline: it replays the committed fixtures through `runOffline` (no network,
 // no key, no `.env`) and reads the fixture files for the acceptable sets and provenance.
 
-export const REPORT_COMMAND = 'npx tsx eval/jev/calibration-report.ts';
+export const REPORT_COMMAND = 'npm run eval:calibration';
 export const DEFAULT_REPORT = join(import.meta.dirname, 'calibration-report.md');
 
 /** Confidence bucket edges: fifths of [0, 1]. A bucket is [low, high); the last includes 1. */
@@ -57,8 +57,15 @@ export interface Report {
   /** Table states missing at least one personality (`tables`: how many personalities have one). */
   unpaired: { scenario: string; personalities: string[] }[];
   perPersonality: PersonalityRows[];
-  contrast: SeparationGroup;
+  /** Table states whose acceptable sets differ between personalities (the designed splits). */
+  split: SeparationGroup;
+  /** The split states that are not Sell: a Sell answer is a Noul read at each personality's threshold. */
+  splitNonSell: SeparationGroup;
   control: SeparationGroup;
+  /** Every paired table state that is not Sell. */
+  allNonSell: SeparationGroup;
+  /** The offline command's accuracy line: recorded rows correct over rows scored. */
+  accuracy: { correct: number; total: number };
 }
 
 export const bucketOf = (confidence: number): number =>
@@ -171,12 +178,17 @@ export const buildReport = (rows: readonly EvalRow[], fixtures: readonly Fixture
     }
     return { scenarios: members.map(([table]) => table), answerDiffers, appliedDiffers };
   };
-  // A contrast is a table state whose acceptable sets differ between personalities (the design
+  // A split is a table state whose acceptable sets differ between personalities (the design
   // says they should separate there); a control has the same acceptable set for all four.
   const isControl = ([, group]: [string, Fixture[]]) =>
     sameSets(group.map((fixture) => fixture.acceptable));
-  const contrast = groupOf(paired.filter((entry) => !isControl(entry)));
+  const isSell = ([, group]: [string, Fixture[]]) =>
+    group.every((fixture) => fixture.tags.decisionPoint === 'sell');
+  const splitEntries = paired.filter((entry) => !isControl(entry));
+  const split = groupOf(splitEntries);
+  const splitNonSell = groupOf(splitEntries.filter((entry) => !isSell(entry)));
   const control = groupOf(paired.filter(isControl));
+  const allNonSell = groupOf(paired.filter((entry) => !isSell(entry)));
   const pairedIds = new Set(paired.flatMap(([, group]) => group.map(({ id }) => id)));
   const perPersonality = PERSONALITY_ORDER.map((personality) => {
     const own = recordedRows.filter(
@@ -206,8 +218,14 @@ export const buildReport = (rows: readonly EvalRow[], fixtures: readonly Fixture
     separationExcluded,
     unpaired,
     perPersonality,
-    contrast,
+    split,
+    splitNonSell,
     control,
+    allNonSell,
+    accuracy: {
+      correct: recordedRows.filter((row) => row.correct).length,
+      total: recordedRows.length,
+    },
   };
 };
 
@@ -227,9 +245,12 @@ const interval = (k: number, n: number) => {
   const ci = wilson(k, n);
   return ci ? `${ci[0].toFixed(3)} to ${ci[1].toFixed(3)}` : 'n/a';
 };
-const verdict = (n: number) => (n < MIN_N ? `**too small** (n < ${MIN_N})` : `n ≥ ${MIN_N}`);
+const verdict = (n: number, note = '') =>
+  n < MIN_N
+    ? `**too small** (n < ${MIN_N})`
+    : `n ≥ ${MIN_N}, a floor and not a claim that n is enough${note}`;
 const range = (low: number, high: number, last: boolean) =>
-  `${low.toFixed(1)} to ${high.toFixed(1)}${last ? ' (inclusive)' : ' (exclusive)'}`;
+  `[${low.toFixed(1)}, ${high.toFixed(1)}${last ? ']' : ')'}`;
 
 const separationRow = (label: string, group: SeparationGroup) => {
   const n = group.scenarios.length;
@@ -241,14 +262,18 @@ export const formatReport = (report: Report): string => {
   const smallBuckets = report.buckets.filter((bucket) => bucket.n < MIN_N);
   const enoughBuckets = report.buckets.length - smallBuckets.length;
   const all: SeparationGroup = {
-    scenarios: [...report.contrast.scenarios, ...report.control.scenarios].sort(),
-    answerDiffers: [...report.contrast.answerDiffers, ...report.control.answerDiffers],
-    appliedDiffers: [...report.contrast.appliedDiffers, ...report.control.appliedDiffers],
+    scenarios: [...report.split.scenarios, ...report.control.scenarios].sort(),
+    answerDiffers: [...report.split.answerDiffers, ...report.control.answerDiffers],
+    appliedDiffers: [...report.split.appliedDiffers, ...report.control.appliedDiffers],
   };
-  const smallGroups = [
-    ['contrast', report.contrast],
-    ['control', report.control],
-  ].filter(([, group]) => (group as SeparationGroup).scenarios.length < MIN_N);
+  const smallGroups = (
+    [
+      ['personality split', report.split],
+      ['personality split, non-Sell', report.splitNonSell],
+      ['control', report.control],
+      ['all paired, non-Sell', report.allNonSell],
+    ] as const
+  ).filter(([, group]) => group.scenarios.length < MIN_N);
   return [
     '# Jev calibration and personality separation (offline)',
     '',
@@ -260,12 +285,13 @@ export const formatReport = (report: Report): string => {
     '',
     `- **Read:** the ${report.fixtureCount} JSON fixtures in \`eval/jev/fixtures/\` (each a request and the Jev answer a person recorded for it), plus the scenario definitions they replay against.`,
     `- **Recorded or synthetic:** ${report.recordedFixtures} recorded, ${report.syntheticFixtures} synthetic. ${report.syntheticFixtures === 0 ? 'No fixture is a synthetic placeholder' : 'A synthetic placeholder is a seeded stand-in, not a Jev answer'}, and a synthetic fixture is never counted as evidence in either table below (the loader ties \`synthetic\` to a \`synthetic-\` request ID, and the script drops every synthetic row; ${report.excluded.synthetic} rows were dropped). \`eval/jev/README.md\` ("Recording", "Fixtures still to record") is the to-record list.`,
+    `- **Accuracy on this base:** ${report.accuracy.correct}/${report.accuracy.total} rows (${((100 * report.accuracy.correct) / report.accuracy.total).toFixed(1)}%) against the acceptable sets, recorded fixtures only: the same figure the offline command prints (\`npm run eval:jev -- --offline\`), so the report has one fixture base.`,
     `- **Model:** ${report.models.map((model) => `\`${model}\``).join(', ')}, one request per fixture. The tables describe this recording, not Jev in general.`,
     '- **Not used:** `ai/speech/fixtures/recorded-replies.json` (adversarial speech strings with no decision and no confidence), the recorded chat sets in `eval/jev/chat/recorded/` (intent scores, no confidence), and any live run. Nothing here comes from the G2 duel or any live game.',
     '',
     '## Calibration: confidence against the share correct',
     '',
-    `Each row is one recorded Choice answer: its own reported confidence, and whether the answer Jev gave is in the scenario's acceptable set. "Correct" is the raw answer, before the confidence floor and the fallback policy, as \`npm run eval:jev -- --offline\` scores it. Buckets are fifths of confidence, with these edges: ${BUCKET_EDGES.map((edge) => edge.toFixed(1)).join(', ')}. A bucket takes its lower edge and not its upper one, except the last, which takes 1. A bucket with fewer than ${MIN_N} rows is flagged **too small** and supports no claim. The interval is the 95% Wilson score interval, which assumes the rows are independent; they are not quite (one table state is answered under four personalities), so read it as optimistic.`,
+    `Each row is one recorded Choice answer: its own reported confidence, and whether the answer Jev gave is in the scenario's acceptable set. "Correct" is the raw answer, before the confidence floor and the fallback policy, as \`npm run eval:jev -- --offline\` scores it. Buckets are fifths of confidence, with these edges: ${BUCKET_EDGES.map((edge) => edge.toFixed(1)).join(', ')}. Buckets are written as intervals: \`[0.0, 0.2)\` takes its lower edge and not its upper one, and the last, \`[0.8, 1.0]\`, takes 1. A bucket with fewer than ${MIN_N} rows is flagged **too small** and supports no claim. The interval is the 95% Wilson score interval, which assumes the rows are independent; they are not quite (one table state is answered under four personalities), so read it as optimistic.`,
     '',
     '|Confidence|n|Correct|Share correct|95% interval|Mean confidence|Read|',
     '|---|---|---|---|---|---|---|',
@@ -280,26 +306,28 @@ export const formatReport = (report: Report): string => {
     '',
     '## Personality separation',
     '',
-    `Over the table states that have a recorded fixture for all four personalities (Greedy, Aggressive, Cautious, Opportunist), the same engine state in all four requests, and Jev's own answers. A scenario "differs" when at least one question got two different Jev answers across the four personalities (the raw answer, as in the calibration table); the last columns repeat the count for the action the orchestrator applied after the confidence floor. A contrast is a table state whose acceptable sets differ between personalities, so the design expects them to separate; a control has the same acceptable set for all four, so any difference there is Jev's own variation or the personality instructions moving it. A cell with fewer than ${MIN_N} scenarios is flagged **too small**. Scenarios are few and each has one recording, so the shares are counts with n, not an effect size.`,
+    `Over the table states that have a recorded fixture for all four personalities (Greedy, Aggressive, Cautious, Opportunist), the same engine state in all four requests, and Jev's own answers. A scenario "differs" when at least one question got two different Jev answers across the four personalities (the raw answer, as in the calibration table); the last columns repeat the count for the action the orchestrator applied after the confidence floor. A personality split is a table state whose acceptable sets differ between personalities, so the design expects them to separate (this is not the "contrast" kinds of \`eval/jev/README.md\`, which name four decision themes); a control has the same acceptable set for all four, so any difference there is Jev's own variation or the personality instructions moving it. A cell with fewer than ${MIN_N} scenarios is flagged **too small**. Scenarios are few and each has one recording, so the shares are counts with n, not an effect size.`,
     '',
     '|Table states|n (scenarios)|Jev answer differs|Share|95% interval|Applied action differs|Share|Read|',
     '|---|---|---|---|---|---|---|---|',
-    separationRow('Contrast (acceptable sets differ)', report.contrast),
+    separationRow('Personality split (acceptable sets differ)', report.split),
+    separationRow('Personality split, non-Sell only', report.splitNonSell),
     separationRow('Control (acceptable sets equal)', report.control),
     separationRow('All paired', all),
+    separationRow('All paired, non-Sell only', report.allNonSell),
     '',
     '|Personality|Scenarios|Rows|Rows correct|Share correct|95% interval|Read|',
     '|---|---|---|---|---|---|---|',
     ...report.perPersonality.map(
       (entry) =>
-        `|${entry.personality}|${entry.scenarios}|${entry.rows}|${entry.correct}|${share(entry.correct, entry.rows)}|${interval(entry.correct, entry.rows)}|${verdict(entry.rows)}|`,
+        `|${entry.personality}|${entry.scenarios}|${entry.rows}|${entry.correct}|${share(entry.correct, entry.rows)}|${interval(entry.correct, entry.rows)}|${verdict(entry.rows, `; ${entry.rows} rows over ${entry.scenarios} scenarios are not independent`)}|`,
     ),
     '',
-    `For a Sell question the answer is the Noul read at each personality's own sell threshold (as the offline command scores it), so on a Sell scenario a difference can come from the four thresholds and not from Jev's number alone. Rows are the answers of the paired scenarios only (Jev answers: Choice and Noul rows, scored against the acceptable sets, Sell at the personality's own threshold as the offline command does), so they are a subset of the totals in \`eval/jev/README.md\`.`,
+    `For a Sell question the answer is the Noul read at each personality's own sell threshold (as the offline command scores it), so on a Sell scenario a difference can come from the four thresholds and not from Jev's number alone; the "non-Sell only" rows leave the Sell scenarios out so that the headline does not mix the two. Rows are the answers of the paired scenarios only (Jev answers: Choice and Noul rows, scored against the acceptable sets, Sell at the personality's own threshold as the offline command does), so they are a subset of the totals in \`eval/jev/README.md\`.`,
     '',
     `**Paired scenarios:** ${all.scenarios.length}${all.scenarios.length ? ` (${all.scenarios.map((id) => `\`${id}\``).join(', ')})` : ''}.`,
     '',
-    `**Where Jev's answers differed:** contrast ${report.contrast.answerDiffers.length ? report.contrast.answerDiffers.map((id) => `\`${id}\``).join(', ') : 'none'}; control ${report.control.answerDiffers.length ? report.control.answerDiffers.map((id) => `\`${id}\``).join(', ') : 'none'}.`,
+    `**Where Jev's answers differed:** personality split ${report.split.answerDiffers.length ? report.split.answerDiffers.map((id) => `\`${id}\``).join(', ') : 'none'}; control ${report.control.answerDiffers.length ? report.control.answerDiffers.map((id) => `\`${id}\``).join(', ') : 'none'}.`,
     '',
     `**Left out of the paired set:** ${
       report.separationExcluded.length
@@ -317,7 +345,7 @@ export const formatReport = (report: Report): string => {
     '',
     `**What this supports.** ${
       smallGroups.length
-        ? `The ${smallGroups.map(([name]) => name as string).join(' and ')} row${smallGroups.length > 1 ? 's have' : ' has'} fewer than ${MIN_N} scenarios, so no claim is made about ${smallGroups.length > 1 ? 'them' : 'it'}. `
+        ? `The ${smallGroups.map(([name]) => name).join('; ')} row${smallGroups.length > 1 ? 's have' : ' has'} fewer than ${MIN_N} scenarios, so no claim is made about ${smallGroups.length > 1 ? 'them' : 'it'}. `
         : ''
     }The table counts how often the four recorded answers differ on the same state. It does not show an effect size for personality and does not show that Jev plays a personality: the acceptable sets are judgements, each state was recorded once, and the control count is the only gauge of how much answers move with no designed reason. Chat, memory and personality swap are not covered here.`,
     '',
