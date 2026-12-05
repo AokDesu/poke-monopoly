@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { t } from './i18n/en.ts';
 import { Root } from './Root.tsx';
@@ -23,6 +24,8 @@ vi.mock('./gallery/GalleryRoute.tsx', async () => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test(
@@ -50,3 +53,30 @@ test('without ?gallery a dev build opens the game too', () => {
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(t('home.heading'));
   expect(screen.queryByTestId('ui-gallery')).toBeNull();
 });
+
+test(
+  'when WebGL 2 is exposed but refuses a context, Home and the live board are usable',
+  async () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {});
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const user = userEvent.setup();
+    render(<Root search="?seed=1" dev={false} />);
+
+    expect(screen.getByRole('heading', { name: t('home.heading') })).toBeTruthy();
+    expect(screen.getByText(t('board.kind.gym'))).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: t('home.newGame') }));
+    await user.click(screen.getByRole('button', { name: new RegExp(t('mode.quick')) }));
+    await user.click(screen.getByRole('radio', { name: /^Researcher/ }));
+    await user.click(screen.getByRole('button', { name: t('nav.next') }));
+    await user.click(screen.getByRole('button', { name: t('opponents.next') }));
+    await user.click(screen.getByRole('button', { name: t('review.roll') }));
+    await user.click(screen.getByRole('button', { name: t('firstPlayer.toBoard') }));
+
+    expect(screen.getByRole('list', { name: t('board.loop') })).toBeTruthy();
+    expect(screen.getByTestId('token-0')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: t('error.heading') })).toBeNull();
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(getContext).toHaveBeenCalledTimes(1);
+  },
+  SLOW_TEST_MS,
+);

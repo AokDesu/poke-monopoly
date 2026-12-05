@@ -119,7 +119,7 @@ test('a rival cannot take a class another player has, and says why (§3)', async
   const taken = radio(/^Researcher/);
   expect(taken).toHaveProperty('disabled', true);
   expect(document.getElementById(taken.getAttribute('aria-describedby')!)?.textContent).toBe(
-    t('opponents.classTaken', { holder: t('seat.you') }),
+    'You have this class. Classes cannot repeat in one game.',
   );
   expect(radio(/^Main Character/)).toHaveProperty('checked', true);
   expect(radio(new RegExp(`^${t('personality.greedy')}`))).toHaveProperty('checked', true);

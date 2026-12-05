@@ -115,9 +115,10 @@ moment is reached in a few steps, then add its test row in `game/demoScenes.test
 
 Tokens use the `position` already projected by `observe()` (including negative and multi-Lap
 progress). Lap counts are paid Laps completed, not a UI-computed current-Lap number. Square
-labels and icons remain DOM content even without WebGL; the static meadow reuses the
-credited Starter models. The read-only fixture route retains its preview note and has no
-live turn driver.
+labels, icons and pawns stay visible without WebGL. When the browser cannot create a WebGL 2
+context, Home shows the board legend without the scene, Pokémon art uses type orbs, and the play
+board's decorative meadow shows a Ball icon instead of the credited Starter models. The read-only
+fixture route retains its preview note and has no live turn driver.
 
 The player's own row opens on their Ball pouch and items. Opponents show coins, square, completed
 Laps, team and **item count only**—never item names or Ball counts. The field log accepts only

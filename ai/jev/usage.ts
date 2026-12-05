@@ -41,6 +41,7 @@ export const billedUsage = (
 /** Adds up Jev usage for one game (spec §9); create one per game. */
 export class UsageMeter {
   #totals: UsageTotals = { calls: 0, inputTokens: 0, outputTokens: 0 };
+  #held = 0;
 
   /** Only requests that went out count as calls; each adds its `billedUsage`. */
   record(result: JevResult): void {
@@ -53,5 +54,25 @@ export class UsageMeter {
 
   totals(): UsageTotals {
     return { ...this.#totals };
+  }
+
+  /**
+   * Holds the estimated input tokens of a request that is about to go out, until its usage is
+   * recorded (call the returned function once, after `record`), so requests in flight at the same
+   * time cannot all pass the game's token budget (spec §9, #64).
+   */
+  hold(inputTokens: number = SPEND_CONFIG.estimatedInputTokensPerRequest): () => void {
+    this.#held += inputTokens;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.#held -= inputTokens;
+    };
+  }
+
+  /** Input tokens counted against the game's budget: the recorded ones and those held for requests in flight. */
+  inputTokensCommitted(): number {
+    return this.#totals.inputTokens + this.#held;
   }
 }

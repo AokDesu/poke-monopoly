@@ -312,6 +312,7 @@ export const en = {
   'opponents.needsClass': 'Needs a different class',
   'opponents.class': 'Rival class',
   'opponents.classTaken': '{holder} has this class. Classes cannot repeat in one game.',
+  'opponents.classTakenByYou': 'You have this class. Classes cannot repeat in one game.',
   'opponents.fixClass':
     '{rival} has a class another player has. Choose a different class for it to go on.',
   'opponents.starter': "Rival's Starter",

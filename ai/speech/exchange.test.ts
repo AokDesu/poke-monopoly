@@ -438,7 +438,8 @@ describe('every request is counted and capped (spec §9)', () => {
       model: PINNED_JEV_MODEL,
       inputTokens: 80,
       status: 'ok',
-      turnKey: 'talk:7:reply:gate',
+      // The listener's AI turn (`<globalTurnNo>:<seat>`), like a decision's and a chat reply's.
+      turnKey: '0:1',
     });
     // A usage line holds IDs and counts, never a line of speech.
     expect(JSON.stringify(lines)).not.toContain(CLEAN_REPLY);

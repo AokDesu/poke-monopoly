@@ -21,6 +21,7 @@ import {
   type JevSuccess,
 } from './jev/client.ts';
 import { warnLedgerFailed, type UsageRecorder } from './jev/spend.ts';
+import type { RequestWindow } from './jev/window.ts';
 import { billedUsage, UsageMeter } from './jev/usage.ts';
 import {
   buildDealQuestion,
@@ -203,6 +204,8 @@ export interface OrchestratorOptions {
    * of a game that may be dropped and made again, so the limits survive; defaults to a new one.
    */
   quota?: GameQuota;
+  /** The server-wide window every request takes from (spec §9, #64); none for the sim and fakes. */
+  window?: RequestWindow;
   /**
    * Hard's rollouts (spec §5.6); defaults to `hardOutcomesYielding`, which lets other requests run
    * between sampled worlds. A test may replace it, and it may return `undefined`, which plays the
@@ -233,28 +236,60 @@ const NO_ROLLOUT: ReadonlySet<ChoiceQuestion> = new Set([
 export const MAX_TRACKED_TURNS = 2_000;
 
 /**
+ * Where a game's quota is kept. A quota made for an ID the book has not seen is not in the book
+ * yet: it asks `open()` whether it may be (the ID is still unseen and the book has room) and calls
+ * `commit()` the first time a request is counted against it (spec §9, #64).
+ */
+export interface QuotaSeat {
+  open(): boolean;
+  commit(): void;
+}
+
+/**
  * Spec §5.6, §9: a game's lifetime accounting, apart from the `Orchestrator` that spends it, so a
  * server may drop an idle orchestrator without handing the game a fresh budget or restarting its
  * decision numbers. Small, and meant to be kept for as long as the server runs. Requests are
  * counted per `turnKey` and stay counted: returning to an earlier turn adds to its count. Past
  * `MAX_TRACKED_TURNS` turns a new turn is refused, never given a fresh count.
+ *
+ * A quota with a `seat` is not kept anywhere until its first request is counted, so a request
+ * that is refused (by the spend guard or a window) leaves nothing behind; while the seat is not
+ * `open()` every turn is at its limit.
  */
 export class GameQuota {
   readonly meter = new UsageMeter();
   readonly #requests = new Map<string, number>();
   #decisions = 0;
+  #seat: QuotaSeat | undefined;
+
+  constructor(seat?: QuotaSeat) {
+    this.#seat = seat;
+  }
+
+  /** Whether the quota is kept (it has a request counted, or no seat to wait for); an unkept one holds nothing. */
+  get kept(): boolean {
+    return this.#seat === undefined;
+  }
 
   /** Jev requests already made for this AI turn; infinite for a turn this quota may not track. */
   requests(turnKey: string): number {
+    if (this.#seat && !this.#seat.open()) return Infinity;
     const count = this.#requests.get(turnKey);
     if (count !== undefined) return count;
     return this.#requests.size >= MAX_TRACKED_TURNS ? Infinity : 0;
   }
 
-  /** Counts one request for this AI turn; synchronous, so concurrent decisions cannot overshoot. */
+  /**
+   * Counts one request for this AI turn and keeps the quota. Synchronous, so concurrent decisions
+   * cannot overshoot; call it in the same step as the `requests` check and after every other check
+   * (spend guard, window) has passed.
+   */
   reserve(turnKey: string): void {
     const count = this.requests(turnKey);
-    if (count !== Infinity) this.#requests.set(turnKey, count + 1);
+    if (count === Infinity) return;
+    this.#requests.set(turnKey, count + 1);
+    this.#seat?.commit();
+    this.#seat = undefined;
   }
 
   /** The next decision's number in the usage log; it never restarts, whoever asks. */
@@ -276,6 +311,8 @@ type Asked = Answered | { fallbackReason: OrchestratorFallbackReason; requests: 
  */
 export class Orchestrator {
   readonly usage: UsageMeter;
+  /** The game's accounting; a server drops an orchestrator whose quota was never kept once the game's is. */
+  readonly quota: GameQuota;
   readonly #quota: GameQuota;
   readonly #client: JevClient;
   readonly #config: OrchestratorConfig;
@@ -284,6 +321,7 @@ export class Orchestrator {
   readonly #gameId: string;
   readonly #outcomes: NonNullable<OrchestratorOptions['outcomes']>;
   readonly #rolloutMs: number | undefined;
+  readonly #window: RequestWindow | undefined;
 
   constructor({
     client,
@@ -292,12 +330,14 @@ export class Orchestrator {
     usage,
     gameId,
     quota = new GameQuota(),
+    window,
     outcomes = hardOutcomesYielding,
     rolloutMs,
   }: OrchestratorOptions) {
+    this.#window = window;
     this.#outcomes = outcomes;
     this.#rolloutMs = rolloutMs;
-    this.#quota = quota;
+    this.#quota = this.quota = quota;
     this.usage = quota.meter;
     this.#client = client;
     this.#config = config;
@@ -580,7 +620,7 @@ export class Orchestrator {
   #blocked(turnKey: string): OrchestratorFallbackReason | undefined {
     if (!jevEnabled()) return 'disabled';
     if (this.#spendGuardTrips()) return 'budget_exceeded';
-    if (this.usage.totals().inputTokens >= this.#config.inputTokensPerGame) return 'token_budget';
+    if (this.usage.inputTokensCommitted() >= this.#config.inputTokensPerGame) return 'token_budget';
     if (this.#quota.requests(turnKey) >= this.#config.requestsPerTurn) return 'request_limit';
     return undefined;
   }
@@ -637,20 +677,45 @@ export class Orchestrator {
         if (this.#quota.requests(request.turnKey) >= this.#config.requestsPerTurn) {
           return { fallbackReason: 'request_limit', requests };
         }
+        // Each request of a batch is checked again: earlier ones, and other decisions' requests in flight, count.
+        if (this.usage.inputTokensCommitted() >= this.#config.inputTokensPerGame) {
+          return { fallbackReason: 'token_budget', requests };
+        }
         // Reserved before the call and settled after, so decisions that run at once cannot all pass the cap (§9).
         const release = this.#reserveSpend();
         if (release === null) return { fallbackReason: 'budget_exceeded', requests };
+        if (this.#window && !this.#window.take()) {
+          release?.();
+          return { fallbackReason: 'request_limit', requests };
+        }
         this.#quota.reserve(request.turnKey);
+        const releaseTokens = this.usage.hold();
         requests++;
         let call: Promise<JevResult>;
         try {
           call = this.#client.ask({ state, questions }, { decisionSignal: deadline.signal });
         } catch (error) {
           release?.();
+          releaseTokens();
           throw error;
         }
-        // A late or unusable answer still counts its tokens against the game's budget.
-        void call.then((result) => this.usage.record(result)).catch(warnJevRejected);
+        // A late or unusable answer still counts its tokens against the game's budget. The tokens
+        // are recorded and the hold on them given back in one step, so they are never counted twice.
+        const settled = call.then(
+          (result) => {
+            try {
+              this.usage.record(result);
+            } catch (error) {
+              warnJevRejected(error);
+            } finally {
+              releaseTokens();
+            }
+          },
+          (error: unknown) => {
+            warnJevRejected(error);
+            releaseTokens();
+          },
+        );
         this.#logRequest(call, log, release);
         // §5.6: return at the deadline even if the client does not, and never apply an answer
         // that lands after it, even a valid one.
@@ -658,6 +723,9 @@ export class Orchestrator {
         if (result === undefined || deadline.signal.aborted) {
           return { fallbackReason: 'timeout', requests };
         }
+        // An answer in hand is settled before the next request of the batch is checked against
+        // the game's token cap; one that lands after the deadline settles on its own.
+        await settled;
         if (!result.ok) return { fallbackReason: result.fallbackReason, requests };
         results.push(result);
       }

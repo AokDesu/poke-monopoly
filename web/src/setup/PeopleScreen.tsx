@@ -221,7 +221,12 @@ export function PeopleScreen({
                         name={`seat-${index}`}
                         rival={seat.choice}
                         classes={classes}
-                        holderOf={(classId) => holderLabel(classId, index)}
+                        classDisabledReason={(classId) => {
+                          const holder = holderLabel(classId, index);
+                          return holder === undefined
+                            ? undefined
+                            : t('opponents.classTaken', { holder });
+                        }}
                         classTitle={t('opponents.class')}
                         starterTitle={t('opponents.starter')}
                         onChange={(patch: Partial<OpponentChoice>) =>
