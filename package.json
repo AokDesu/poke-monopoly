@@ -21,6 +21,7 @@
     "experiment": "tsx sim/experiments/cli.ts",
     "experiment:g2": "tsx sim/experiments/g2-cli.ts",
     "eval:jev": "tsx eval/jev/cli.ts",
+    "eval:calibration": "tsx eval/jev/calibration-report.ts",
     "usage": "tsx ai/jev/usage-cli.ts",
     "playtest:row": "tsx playtest/row-cli.ts",
     "playtest:check": "tsx playtest/check-cli.ts",

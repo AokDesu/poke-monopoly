@@ -59,6 +59,11 @@ the spec §9 total cap or `JEV_DAILY_BUDGET_THB` is reached, as for the sim and 
 it never serializes credentials. A scenario whose call fails is reported and keeps its old
 fixture. Review the diff, then commit the fixtures.
 
+After re-recording a fixture, or after a prettier bump, run `npm run eval:calibration` and commit
+the rewritten `eval/jev/calibration-report.md`. It is generated offline from the fixtures, and
+`eval/jev/calibration-report.test.ts` compares it with the script's output byte for byte, so a
+stale file fails the test.
+
 ## Fixture format
 
 `eval/jev/samples/synthetic-strategy.json` is a generic harness sample for the tests; the
