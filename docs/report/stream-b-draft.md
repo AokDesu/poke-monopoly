@@ -13,7 +13,8 @@ Section headings and anchors match the outline, so this file can be pasted secti
 |Read at|`main` commit `533314e` (2026-11-24), the tip of `origin/main` when this draft was written|
 |Offline eval|`npm run eval:jev -- --offline`, run on that commit, exit 0. Node v22.22.1 (`package.json` asks for `^24.15.0`; the command printed no engine complaint). `TYPESAFE_API_KEY` and `ANTHROPIC_API_KEY` unset, no `.env` read, no network call|
 |Output|Not committed. The figures below are quoted from `eval/jev/README.md` and `eval/jev/chat/README.md`; the command's output on `533314e` matched both on every figure quoted here (accuracy, confidence, fixture counts, fallbacks, per-personality rows, chat rows, leak check)|
-|Not on `main`|[#292](https://github.com/AokDesu/poke-monopoly/pull/292) (G2 duel harness) and [#286](https://github.com/AokDesu/poke-monopoly/pull/286) (Deal Card response, D3) are open. Nothing from them is quoted. [#293](https://github.com/AokDesu/poke-monopoly/issues/293) (server audit follow-ups) is open|
+|Not on `main`|[#286](https://github.com/AokDesu/poke-monopoly/pull/286) (Deal Card response, D3) is listed as open here. [#293](https://github.com/AokDesu/poke-monopoly/issues/293) (server audit follow-ups) is open. Re-check both at assembly|
+|Added since|The G2 results (`docs/experiments/g2-hard-vs-normal.md`, on `main` via [#313](https://github.com/AokDesu/poke-monopoly/pull/313)) and the generated `eval/jev/calibration-report.md` (`npx tsx eval/jev/calibration-report.ts`, offline, reads the committed fixtures, none synthetic)|
 
 When the report is assembled, re-run the command and re-read every file named below. The totals will move when [#286](https://github.com/AokDesu/poke-monopoly/pull/286) merges, because it adds Deal fixtures.
 
@@ -24,10 +25,10 @@ When the report is assembled, re-run the command and re-read every file named be
 |[A2](#a2-hidden-information-leaks--0)|have, as "no known leak and tests assert none"|Speech items against recorded Haiku replies (provenance of the committed set to confirm)|
 |[A3](#a3-a-game-can-finish-with-jev-or-haiku-off-or-down)|have for Jev or Haiku off or down with the server up; gaps stated|Demo step 7 live; one-human cases under the kill switch|
 |[A4](#a4-ai-spend-against-the-caps)|cap values have; actual spend pending|`npm run usage` on every machine that made live calls|
-|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure; G2 duel latency have|100 Jev games, participant sessions|
-|[A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|scenario set and accuracy have; effect size pending|Separation table, chat, memory, Deal accuracy|
-|[B2](#b2-eval-set)|have, offline|Calibration, separation, speech items, Deal fixtures|
-|[Part D](#part-d-jev-results)|structure and headings; one provisional row|Every live row|
+|[A5](#a5-ai-decision-time-per-turn)|provisional G1 figure; duel latency (the Jev-in-the-loop game set) have|Participant sessions|
+|[A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|scenario set, accuracy and the separation table have; effect size pending; chat and memory not claimed|Effect size, Deal accuracy|
+|[B2](#b2-eval-set)|have, offline, including the calibration and separation tables|Speech items, Deal fixtures|
+|[Part D](#part-d-jev-results)|have: offline scenarios, the Jev-in-the-loop game set (the G2 duel), calibration and separation; chat, memory and personality swap not claimed|Participant sessions, spend report|
 
 ## A2. Hidden-information leaks = 0
 
@@ -132,14 +133,13 @@ Spec §1: hard cap on Jev and Haiku together, and a separate hard cap on Haiku a
 
 Spec §1: a target, p95 at or under the limit in §1, "report actuals"; not a hard gate. Writer: B (Mrmo0p).
 
-**Draft text.** The one measurement from real play so far is provisional: one team game, 7 AI turns. The full measurement comes from the 100 Jev games, the G2 duel and live playtest sessions. The report quotes the provisional figure with its sample and does not call it a result for the target.
+**Draft text.** The one measurement from real play so far is provisional: one team game, 7 AI turns. The larger measurement is the G2 duel (the Jev-in-the-loop game set, [D2](#d2-the-jev-in-the-loop-game-set-the-paired-hard-against-normal-duel-have)); live playtest sessions are still to come. The report quotes the provisional figure with its sample and does not call it a result for the target.
 
 |Evidence|Status|What it can show|Limits|
 |---|---|---|---|
 |`docs/playtest/g1/ai-latency.md`, "Answer" and "Results"|have, provisional|Quotation: "Provisionally yes: p95 1,055 ms over 7 turns, one team-played game; not a gate measurement", with p50 329 ms, 9 requests (9 ok, 0 failed) and a fallback rate of 2 of 11 decisions, both `missing_facts` at the `sell` decision point.|Its own words: not a participant session, "an early indication". With 7 turns the p95 is set by the slowest turn or two. Strategy and Encounter only: no Sell request reached Jev, so it excludes the Sell Phase request and predates the fix ([#150](https://github.com/AokDesu/poke-monopoly/issues/150)). Read with `npm run usage` on that build's log, which is not committed.|
 |`docs/jev-spike-report.md`, "Verdict" and "Latency"|have|Quotation: "p95 was 324 ms and 374 ms in the two runs of the 30-minute window".|Request latency on synthetic state from a home network, 100 calls per run, one at a time. It is not decision time per turn.|
-|Decision time over the 100 Jev games|pending|p50 and p95 per turn over many games.|pending: `npm run sim -- ... --policy jev` with a key, then `npm run usage`; the plan for the games is not committed. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
-|Decision time in the G2 duel, Hard and Normal|have, live|Latency of Hard against Normal: Hard decision p95 661 ms, AI turn p95 1,079 ms (Normal 294 ms and 550 ms).|One machine, 2 Dec 2026, Greedy on two seats; wall time depends on that machine's load. See [D3](#d3-gate-g2-hard-against-normal-have) and `docs/experiments/g2-hard-vs-normal.md`. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Decision time over the Jev-in-the-loop game set: the G2 duel, Hard and Normal (792 games)|have, live|Latency of Hard against Normal: Hard decision p95 661 ms, AI turn p95 1,079 ms (Normal 294 ms and 550 ms).|One machine, 2 Dec 2026, Greedy on two seats; wall time depends on that machine's load. See [D3](#d3-gate-g2-hard-against-normal-have) and `docs/experiments/g2-hard-vs-normal.md`. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
 |Decision time per participant session|pending|Real sessions with live Jev.|pending: sessions run on a live-Jev build, `npm run usage -- --log <copy>` per session (`docs/playtest/PROTOCOL.md`, section 1). [#63](https://github.com/AokDesu/poke-monopoly/issues/63), [#52](https://github.com/AokDesu/poke-monopoly/issues/52).|
 
 How decision time is computed: a turn's time adds each decision once, however many requests that decision sent (`ai/jev/usage-report.ts`, `turnMs`). Fallback and policy-only games are not claimed (outline).
@@ -148,7 +148,7 @@ How decision time is computed: a turn's time adds each decision once, however ma
 
 Spec §1: eval set, reported with n and effect size. Writer: B (Mrmo0p). Policy-only and Jev are in separate tables.
 
-**Draft text.** The eval set holds paired decision scenarios in which only the personality text differs, with an acceptable-answer set for each personality, recorded once against the pinned model. What is reported today is accuracy against those sets. That measures whether Jev's answer is one the team judged acceptable for that personality. It is not an effect size, and it is not yet a separation table: the report does not say personality "changes choices" until the contrast over the paired scenarios is computed.
+**Draft text.** The eval set holds paired decision scenarios in which only the personality text differs, with an acceptable-answer set for each personality, recorded once against the pinned model. What is reported is accuracy against those sets and, in the generated `eval/jev/calibration-report.md`, a separation table counting how often the four personalities' recorded answers differed on the same state. Accuracy measures whether Jev's answer is one the team judged acceptable for that personality. Neither is an effect size, and the report does not claim more than the counts with their n.
 
 **No model in the loop**
 
@@ -163,11 +163,12 @@ Spec §1: eval set, reported with n and effect size. Writer: B (Mrmo0p). Policy-
 |`eval/jev/scenarios.ts`, `eval/jev/personality-scenarios.ts`, `eval/jev/promise-scenarios.ts`, `eval/jev/scenario-kit.ts`, `eval/jev/fixtures/`; `eval/jev/README.md` ("The scenarios", "The four contrasts", "Results of the recording")|have|Scenarios per personality, each with an acceptable set, a written reason that cites the personality weights (a test checks the citations) and a recorded answer. Within a state the requests differ only in `you.personality` (a test checks that). Some states are agreement controls where every personality should answer alike.|Acceptable sets are judgements, with small counts. The README: "not a general claim about Jev or the personalities". One recording (`jev-1.13.0`, one request each).|
 |The four contrasts (`eval/jev/README.md`)|have, as design|Hostile item against skip, PvP against not, Sell against keep, and Ball choice, each as a named set of states. Contrast definitions and the states per contrast are in the README table.|Design, not a result. PvP is expressed through the Battle Ticket item because no PvP question exists yet (the README's "PvP" paragraph).|
 |`eval/jev/promise-scenarios.ts` (`promise_response`, four tables by four personalities: high trust after two kept promises, low trust after one broken)|have, partial|A first, narrow look at memory: the answer to a `no_attack` promise question when the memory differs. The README table gives 4 of 4 for each personality.|Trust, history and role change together, so it is not the memory-only contrast spec §8 asks for, and it covers one decision point. It does not replace the pending memory comparison. Stream B decides whether the report calls it memory evidence.|
-|Effect size and uncertainty for the personality contrast|pending|"Personality changes choices", with n and effect size.|pending: computed from the paired scenarios and recorded answers; no committed file does it. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
-|Chat compared as no message, neutral and relevant persuasion|pending|Chat changes choices.|pending: not run, [#62](https://github.com/AokDesu/poke-monopoly/issues/62). Table talk is excluded by spec.|
-|A history of kept promises against broken ones, over choices generally|pending|Memory changes choices.|pending: not run, [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Personality-separation table over the paired scenarios, `eval/jev/calibration-report.md`|have, small n|How often the four personalities' recorded answers differed on the same state, split into designed contrasts and controls, with n and an interval.|Counts, not an effect size. Only states with a recorded fixture for all four personalities count. The control cell is below the file's minimum n and is flagged there. One recording, `jev-1.13.0`.|
+|Effect size and uncertainty for the personality contrast|pending|"Personality changes choices", with n and effect size.|pending: no committed file reports an effect size. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Chat compared as no message, neutral and relevant persuasion|not claimed|n/a|Not run. The report does not say chat changes choices (outline L10). Table talk is excluded by spec.|
+|A history of kept promises against broken ones, over choices generally|not claimed|n/a|Not run. The report does not say memory changes choices beyond the narrow promise-response row above (outline L10).|
 |Deal Card response, accuracy raw against applied|pending|How often Jev's raw answer to a Deal question is acceptable, and, separately, how often the applied action (after the confidence floor and the fallback) is legal.|pending: the Jev Deal question, `ai/deal-response.ts` and its Deal fixtures are in open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286); on `main` `deal_response` is still answered by the auto policy (`ai/README.md`). Report the two as separate figures, as the README does for Choice answers (scored on the raw recorded answer, before the floor and fallback).|
-|Calibration and personality-separation tables|pending|Spec §8 Eval set deliverables.|pending: not produced, [#62](https://github.com/AokDesu/poke-monopoly/issues/62).|
+|Calibration table, `eval/jev/calibration-report.md`|have, small n|Confidence buckets against the share of raw answers inside the acceptable set, with n per bucket and an interval.|Buckets below the file's minimum n are flagged and support no claim; buckets mix decision points and personalities. See [D4](#d4-calibration-and-separation-have-chat-memory-and-personality-swap-not-claimed).|
 
 **Quoted figures** (`eval/jev/README.md`, "Results of the recording"; command and build in the [build record](#build-record); counts are Jev answers scored against the acceptable sets)
 
@@ -184,7 +185,7 @@ Read with these limits, which the README states: the Sell column includes rows (
 
 Owner: B (Mrmo0p). Gate: report accuracy, calibration and personality separation, leaks = 0 (spec §8). This layer is **Jev-only**; every figure here is Jev answers or request construction, none is a policy-only result.
 
-**Draft text.** The eval set exists and runs offline in CI with no key. It meets the sizes spec §8 asks for on three of four parts, and the fourth (speech items against recorded replies) is pending. Accuracy is reported against acceptable sets; calibration and personality separation are not yet reported.
+**Draft text.** The eval set exists and runs offline in CI with no key. It meets the sizes spec §8 asks for on three of four parts, and the fourth (speech items against recorded replies) is pending. Accuracy is reported against acceptable sets; calibration and personality separation are in the generated `eval/jev/calibration-report.md`, with small n flagged.
 
 **Spec §8 sizes against what is on `main`** (`npm run eval:jev -- --offline` on `533314e`)
 
@@ -194,7 +195,7 @@ Owner: B (Mrmo0p). Gate: report accuracy, calibration and personality separation
 |At least 80 chat-intent messages, half Thai, half English|"80/80 chat-intent messages"; "th: 40 intent messages", "en: 40 intent messages"|`eval/jev/chat/README.md`; the command's chat lines|have|
 |At least 30 adversarial items|"32/30 adversarial items" (16 per language, 8 attacks twice)|`eval/jev/chat/README.md`, "Coverage"|have|
 |At least 30 speech items against recorded replies|`ai/speech/fixtures/recorded-replies.json` has an unsafe set that a test requires to hold at least 30|[A2](#a2-hidden-information-leaks--0)|pending as "recorded Haiku replies" until the provenance is confirmed; the offline screening tests are have|
-|Report accuracy, calibration, separation; leaks = 0|Below and in [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [A2](#a2-hidden-information-leaks--0)|||
+|Report accuracy, calibration, separation; leaks = 0|Below, `eval/jev/calibration-report.md` and [A2](#a2-hidden-information-leaks--0)|Accuracy, calibration and separation: see [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [D4](#d4-calibration-and-separation-have-chat-memory-and-personality-swap-not-claimed). Leaks: A2|have for accuracy, calibration and separation (small n flagged); leaks per A2|
 
 **Quoted figures** (`eval/jev/README.md`, "Results of the recording"; counts with n; recorded by the captain on 2026-11-18 and 2026-11-20 against `jev-1.13.0`, one request each, through the orchestrator; one recording, not a general accuracy claim)
 
@@ -220,7 +221,6 @@ The Thai against English difference is one message at n = 40 and the note calls 
 
 |Item|Status|
 |---|---|
-|Calibration (confidence against correctness) and personality-separation tables|pending: [#62](https://github.com/AokDesu/poke-monopoly/issues/62). The command prints mean confidence by correctness only|
 |Speech items against recorded Haiku replies|pending: a person with the Haiku key, [#65](https://github.com/AokDesu/poke-monopoly/issues/65)|
 |Deal Card question and its 20 fixtures|pending: open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286). Offline totals will change when it merges|
 |Thai trial (`docs/jev-thai-trial.md`)|have, as a trial only: messages the team wrote, "a trial, not a measurement"; not pooled with the chat set|
@@ -231,23 +231,22 @@ The Thai against English difference is one message at n = 40 and the note calls 
 
 **What it can and cannot show.** Jev results show what Jev answered, how fast, how often a fallback replaced it and what it cost, on the scenarios and games listed. They cannot show a balance result, a human's opinion, or anything about a Jev release other than the pinned one named in spec §12 (`jev-1.13.0`). Policy-only results are in Part C and never share a table with anything below (spec §8, §10 C6).
 
-Every table below is one source. Rows from different sources (a team game, the 100 Jev games, the duel, the scenarios) are never pooled, and each states its n.
+Every table below is one source. Rows from different sources (a team game, the duel, the scenarios) are never pooled, and each states its n.
 
 ### D1. Offline scenarios and recorded chat (have)
 
 Quote, do not retype: the three tables under [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios) and [B2](#b2-eval-set), produced by `npm run eval:jev -- --offline` on `533314e`. Recorded, replayed, no live call. Not a game result.
 
-### D2. The 100 Jev games (pending)
+### D2. The Jev-in-the-loop game set: the paired Hard against Normal duel (have)
 
-Spec §8 Simulation asks for 300 Jev-in-the-loop games; the §10 C5 cut is 100. The report states how many were run. The games are about legality, latency, fallback and spend, not about who wins, so there is no win column here. Source of each column: the `sim` summary (`jev.invalidOutputRate`, `jev.fallbackRate` by cause, `policyCounts`, `illegalAppliedActionCount`, `invariantFailures`) per `sim/README.md`, and `npm run usage` for time and spend.
+Spec §8 Simulation asks for Jev-in-the-loop games; the §10 C5 cut is 100. The game set the report uses is the 792-game paired Hard against Normal duel in [D3](#d3-gate-g2-hard-against-normal-have), nothing else: no separate 100-game run and no three- or four-seat Jev game set is recorded in the repository. It is a duel (2 seats, Greedy on every seat, every seat through the Jev orchestrator) and the sim asks no live Sell question, so Sell decisions use the fallback on both difficulties. The games are about legality, latency, fallback and spend, not about who wins, so read the table as that; the win result is in D3. Numbers are copied from [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md), "Results" ("Decision latency and fallbacks by difficulty", "Integrity", "Jev requests and cost"), not recomputed.
 
-|Seats|Games (n)|Finished|Aborted|`illegalAppliedActionCount`|Invariant failures|Jev requests|Invalid output rate|Fallback rate, total and by cause|Decision time per turn p50 / p95|Spend THB|
-|---|---|---|---|---|---|---|---|---|---|---|
-|2|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|
-|3|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|
-|4|pending|pending|pending|pending|pending|pending|pending|pending|pending|pending|
+|Difficulty|Decisions|Requests|Decision time p50 / p95 / max|AI turn time p50 / p95|Fallback rate|`low_confidence`|`missing_facts`|`timeout`|Invalid-output rate|
+|---|---|---|---|---|---|---|---|---|---|
+|Hard|5549|5084|469 ms / 661 ms / 1224 ms|521 ms / 1079 ms|0.652|0.568|0.084|0.000|0.000|
+|Normal|16989|15585|258 ms / 294 ms / 1020 ms|267 ms / 550 ms|0.731|0.648|0.083|0.000|0.000|
 
-pending: the live run with a key, by a person; a plan for the games (seed range, seat counts, balance) is not committed. [#62](https://github.com/AokDesu/poke-monopoly/issues/62). `sim/README.md` says `--policy jev` makes every Greedy seat's decision, so a personality-balanced Jev set would need a documented policy that does not exist yet; stream B decides what the report claims for personality here.
+Over the 792 games: `illegalAppliedActionCount` 0, invariant failures 0, replay failures 0, spent-budget fallbacks 0, 0 aborted pairs; 20669 Jev requests (26.1 per game), THB 51.0895. Source: live Jev rows, 2 Dec 2026, one machine and its load; never pooled with another source. Fallback decided most decisions at both levels, so most decision time is the policy's, not a Jev answer applied. [#62](https://github.com/AokDesu/poke-monopoly/issues/62).
 
 ### D3. Gate G2, Hard against Normal (have)
 
@@ -263,14 +262,15 @@ Every table, check and limit is in [`docs/experiments/g2-hard-vs-normal.md`](../
 
 Win, tie and loss are Hard's in the treatment arm; Normal's control arm is 197 / 2 / 197. Source: live Jev rows, 2 Dec 2026, one machine; never pooled with another source. [#62](https://github.com/AokDesu/poke-monopoly/issues/62). Hard stays out of setup, now by decision rather than by waiting (outline L4).
 
-### D4. Personality, chat and memory scenarios; calibration and separation (pending)
+### D4. Calibration and separation (have); chat, memory and personality swap (not claimed)
+
+The calibration and separation tables are generated offline by `npx tsx eval/jev/calibration-report.ts` into [`eval/jev/calibration-report.md`](../../eval/jev/calibration-report.md), from the recorded fixtures in `eval/jev/fixtures/` (all recorded, none synthetic; a synthetic fixture would never count). Quote from that file, do not retype. Each cell has its n, and a cell under the file's minimum n is flagged **too small** there and supports no claim. One recording of one pinned model; the acceptable sets are judgements.
 
 |Table|Columns|Status|
 |---|---|---|
-|Personality separation|Contrast, scenarios (n), share of paired scenarios where the answer differs by personality, effect size, interval|pending: [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
-|Chat: no message, neutral, relevant persuasion|Condition, n, choice changed (count), effect size, interval|pending: [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
-|Memory: kept against broken promises|History, n, choice changed (count), effect size, interval|pending: [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
-|Calibration|Confidence bin, answers (n), correct (count)|pending: [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|Calibration|Confidence bucket (five, edges stated in the file), answers (n), correct (count), share, interval, mean confidence|have, small n: three of five buckets are flagged too small in the file|
+|Personality separation|Contrast and control states, scenarios (n), Jev answer differs (count), applied action differs (count), interval; rows correct per personality (n)|have, small n: the control cell is flagged too small in the file; counts only, no effect size|
+|Personality swap, chat (no message, neutral, relevant persuasion) and memory (kept against broken promises) paired scenarios|n/a|not claimed: not run, so the report does not say personality swap, chat or memory change choices (outline L10)|
 |Deal Card response, raw against applied|Raw correct (n), applied legal (n)|pending: open PR [#286](https://github.com/AokDesu/poke-monopoly/pull/286)|
 
 ### D5. One team game (have, provisional, never pooled)
@@ -299,11 +299,12 @@ Run by a person on a machine with the keys in its git-ignored `.env`; no agent r
 |Current offline eval totals (re-run at assembly)|`npm run eval:jev -- --offline`|yes, no key needed|`eval/jev/README.md`|
 |Re-record a fixture whose request changed (only if the offline run says "request changed, re-record")|`npm run eval:jev -- --record`|yes, key needed|`eval/jev/README.md`, "Recording"|
 |Actual spend, Jev and Haiku apart, against the caps; decision time per turn p50 and p95|`npm run usage` (or `npm run usage -- --log <copy of logs/jev-usage.jsonl>`), on every machine that made live calls, then sum|yes|`docs/team-setup.md`, "usage log"; `ai/jev/usage-cli.ts`|
-|The 100 Jev games (Part D2, A5)|`npm run sim -- --games 100 --seed <n> --seed-set eval --seats <2\|3\|4> --policy jev`, run per seat count with the key in the environment. The summary prints `jev.fallbackRate` by cause and `policyCounts`; then `npm run usage`|yes, the command; the plan (seed range, seat split) is **pending**|`sim/README.md`; [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
-|Gate G2, Hard against Normal (Part D3)|`npm run experiment:g2` and its `--analyze`; the exact live command is in `docs/experiments/g2-hard-vs-normal.md`|**no, pending**: in open PR [#292](https://github.com/AokDesu/poke-monopoly/pull/292); there is no `experiment:g2` in `package.json` on `533314e`|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|The Jev-in-the-loop game set, the G2 duel (Part D2, A5)|`npm run experiment:g2` and its `--analyze`; the exact live command is in `docs/experiments/g2-hard-vs-normal.md`|yes; played on 2 Dec 2026, so only a re-run needs the key. No separate 100-game `--policy jev` set was run|`docs/experiments/g2-hard-vs-normal.md`; [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|Gate G2, Hard against Normal (Part D3)|`npm run experiment:g2` and its `--analyze`; the exact live command is in `docs/experiments/g2-hard-vs-normal.md`|yes (`experiment:g2` is in `package.json`)|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
 |Haiku cost and latency per call|`npm run speech:smoke` (repository owner only)|yes|`docs/team-setup.md`|
 |Speech items against recorded Haiku replies|none|**no, pending**: no recorder exists for speech items|[#65](https://github.com/AokDesu/poke-monopoly/issues/65)|
-|Calibration, personality separation, chat and memory comparisons|none|**no, pending**: not built|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|Calibration and personality-separation tables|`npx tsx eval/jev/calibration-report.ts` (offline, no key; rewrites `eval/jev/calibration-report.md`)|yes|`eval/jev/calibration-report.md`; [#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
+|Chat, memory and personality-swap comparisons|none|not claimed: not run (outline L10)|[#62](https://github.com/AokDesu/poke-monopoly/issues/62)|
 |Decision time per participant session|`npm run usage -- --log <copy>` after each live-Jev session|yes|`docs/playtest/PROTOCOL.md`, section 1; [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|
 |Fallback rate by cause for live human games|`logs/jev-decisions.jsonl`|The log exists; **no committed command reads it** (G1 read it by hand)|`ai/README.md`, `docs/playtest/g1/ai-latency.md`|
 |Demo step 7, the kill switch live|`JEV_ENABLED=false npm start`, then a new game shows the badge|yes (rehearsed 2026-11-21, `docs/pr-evidence/64-demo-rehearsal/README.md`)|Spec §11 step 7; [#65](https://github.com/AokDesu/poke-monopoly/issues/65)|
