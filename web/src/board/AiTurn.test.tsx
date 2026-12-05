@@ -512,11 +512,22 @@ test('a selected sale line fills Pokémon and coins from the engine result, not 
 
 test('playback answers an AI defender’s Ability window during the human turn (§6.4)', async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    'fetch',
-    async () =>
-      new Response(JSON.stringify({ backupOnly: true, jevEnabled: false, reason: 'disabled' })),
-  );
+  // The server answers the AI defender's `ability_window` question (§5.3, #308): it uses its Ability.
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+    if (!init?.body)
+      return new Response(
+        JSON.stringify({ backupOnly: true, jevEnabled: false, reason: 'disabled' }),
+      );
+    const request = JSON.parse(String(init.body));
+    asked.push(request.decisionPoint);
+    const use = request.enabledActions.find(
+      (action: { kind: string }) => action.kind === 'activate_ability',
+    );
+    return new Response(
+      JSON.stringify({ choice: (use ?? request.enabledActions[0]).id, source: 'jev' }),
+    );
+  });
   const state = createGame(
     configForSetup(
       {
@@ -572,6 +583,7 @@ test('playback answers an AI defender’s Ability window during the human turn (
         (record) => record.action.actorId === 'ai-1' && record.action.kind === 'activate_ability',
       ),
   ).toBe(true);
+  expect(asked).toContain('ability_window');
   expect(store.getSession()!.state.phase).not.toMatchObject({
     kind: 'pvp',
     battle: { step: 'defender_window' },

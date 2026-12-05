@@ -10,17 +10,26 @@ import {
   createRng,
   d6,
   deserialize,
+  legalActions,
+  observe,
   pendingDecision,
   serialize,
   stateHash,
   type GameState,
 } from '../../../engine/index.ts';
 import { engineContent } from '../game/content.ts';
+import { demoChoiceOf } from '../game/demoChoice.ts';
+import { fakeJevAnswer } from '../game/fakeJevAnswer.ts';
+import { readJevDetail } from '../game/jevDetailAdapter.ts';
 import { createGameStore, type GameStore } from '../game/store.ts';
 import { t } from '../i18n/en.ts';
 import { openFolds } from '../test/folds.ts';
 import { chancesText } from './BattleTerms.tsx';
+import { backupSeats } from './AiTurn.tsx';
+import { JevChoicePanel, latestJevChoice } from './JevChoicePanel.tsx';
+import { seatLabel } from './labels.ts';
 import { TurnPanel } from './TurnPanel.tsx';
+import { turnMessages } from './turnMessages.ts';
 import { STATIC_PLAYBACK } from '../gallery/scenes.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -538,28 +547,279 @@ test('reloading at the reward lists the same engine choices and nothing is grant
   expect(stateHash(stateOf(store))).toBe(stateHash(stateOf(won)));
 });
 
-test('an unavailable AI service still finishes the AI defender and reward decisions with the shared fallback (§3.1)', async () => {
-  const fetchMock = vi.fn(async () => {
-    throw new Error('offline');
+// ----------------------------------------------- AI battle decisions go to the server (§5.3, §4.4, #308)
+
+type Asked = {
+  decisionPoint: string;
+  seatIndex: number;
+  facts: { battle?: { kind: string; win: number; tie: number; loss: number } };
+  enabledActions: { id: string; kind: string }[];
+};
+
+/**
+ * A faked decision service. `decide` answers `/api/ai/decide` (undefined: a 500) and `fallback`
+ * answers the browser's own `/api/ai/fallback`, each with an action chosen from what was asked.
+ */
+function serve({
+  decide,
+  fallback,
+}: {
+  decide?: (asked: Asked) => string;
+  fallback?: (asked: Asked) => string;
+}) {
+  const calls = { decide: [] as Asked[], fallback: [] as Asked[] };
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path === '/api/ai/outcome') return new Response('{}');
+    const asked = JSON.parse(String(init?.body)) as Asked;
+    if (path === '/api/ai/decide') {
+      calls.decide.push(asked);
+      return decide
+        ? new Response(JSON.stringify({ choice: decide(asked), source: 'jev' }))
+        : new Response('down', { status: 500 });
+    }
+    calls.fallback.push(asked);
+    return new Response(
+      JSON.stringify({ choice: fallback!(asked), source: 'fallback', fallbackReason: 'timeout' }),
+    );
   });
-  vi.stubGlobal('fetch', fetchMock);
+  return calls;
+}
+
+const lastOf = (asked: Asked) => asked.enabledActions.at(-1)!.id;
+const pointOf = (store: GameStore) => pendingDecision(stateOf(store));
+
+/** The challenger, seat 0, has declared on AI seat 1; the engine's first listed answer is `accept-pvp`. */
+function pvpResponse() {
   const state = game(['main-character', 'researcher'], { 0: 'charmander', 1: 'eevee' });
   for (const player of state.players) player.team[0]!.abilityReady = false;
   const store = storeOf(rig(state, 1, 6));
   declare(store, 'p0', { targetSeatIndex: 1 });
-  // The defender is an AI seat: the engine's pending decision names it, not the active seat.
-  expect(pendingDecision(stateOf(store))!.seatIndex).toBe(1);
-  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
-  expect(store.getView()!.feed.at(-1)!.decision).toMatchObject({
-    source: 'fallback',
-    fallbackReason: 'unsupported_decision_point',
-  });
+  expect(pointOf(store)!.seatIndex).toBe(1);
+  return store;
+}
+
+/** The AI defender's Ability window: its Pokémon is ready and the challenger has none. */
+function abilityWindow() {
+  const state = game(['main-character', 'researcher'], { 0: 'charmander', 1: 'charmander' });
+  state.players[0]!.team[0]!.abilityReady = false;
+  state.players[1]!.team[0]!.abilityReady = true;
+  const store = storeOf(rig(state, 1, 6));
+  declare(store, 'p0', { targetSeatIndex: 1 });
+  send(store, { actorId: 'p1', kind: 'respond_pvp', payload: { accept: true } });
   settle(store);
-  // The AI seat won the battle: its reward is chosen by the same fallback.
-  expect(pendingDecision(stateOf(store))!.seatIndex).toBe(1);
+  expect(stateOf(store).phase).toMatchObject({ kind: 'pvp', battle: { step: 'defender_window' } });
+  expect(pointOf(store)!.seatIndex).toBe(1);
+  return store;
+}
+
+/** The AI seat has won the battle and owes its reward choice (coins first, then each evolution). */
+function reward() {
+  const store = pvpResponse();
+  send(store, { actorId: 'p1', kind: 'respond_pvp', payload: { accept: true } });
+  settle(store);
+  expect(stateOf(store).phase).toMatchObject({ kind: 'pvp', battle: { step: 'reward' } });
+  expect(pointOf(store)!.seatIndex).toBe(1);
+  return store;
+}
+
+const POINTS = [
+  ['pvp_response', pvpResponse],
+  ['ability_window', abilityWindow],
+  ['reward', reward],
+] as const;
+
+for (const [point, reach] of POINTS) {
+  test(`${point}: the AI seat is asked at its own decision point and the server's answer, not the first listed choice, is applied (§5.3, §4.4)`, async () => {
+    const store = reach();
+    const calls = serve({ decide: lastOf });
+    const before = stateOf(store).stateRevision;
+    expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+    expect(calls.decide).toHaveLength(1);
+    const asked = calls.decide[0]!;
+    expect(asked).toMatchObject({ decisionPoint: point, seatIndex: 1 });
+    expect(asked.enabledActions.length).toBeGreaterThan(1);
+    // The engine's own chances go with a PvP response and a battle window; a reward has no battle to price.
+    if (point === 'reward') expect(asked.facts.battle).toBeUndefined();
+    else expect(asked.facts.battle).toMatchObject({ kind: 'pvp' });
+    expect(stateOf(store).stateRevision).toBeGreaterThan(before);
+    const applied = store.getView()!.feed.findLast((entry) => entry.decision);
+    expect(applied!.record.action.kind).toBe(asked.enabledActions.at(-1)!.kind);
+    expect(applied!.decision).toMatchObject({ source: 'jev' });
+    expect(applied!.decision!.fallbackReason).toBeUndefined();
+  });
+
+  test(`${point}: a failed service uses the fallback policy's answer, not the first listed choice (§3.1, §5.3)`, async () => {
+    const store = reach();
+    const calls = serve({ fallback: lastOf });
+    expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+    // The server is asked and fails; the browser applies the server's own fallback answer.
+    expect(calls.decide).toHaveLength(1);
+    expect(calls.fallback.map((asked) => asked.decisionPoint)).toEqual([point]);
+    const applied = store.getView()!.feed.findLast((entry) => entry.decision);
+    expect(applied!.record.action.kind).toBe(calls.fallback[0]!.enabledActions.at(-1)!.kind);
+    expect(applied!.decision).toMatchObject({ source: 'fallback', fallbackReason: 'network' });
+  });
+}
+
+/**
+ * A three-seat table (one human, seat 0): AI seat 1 is active and has challenged AI seat 2, which owes the
+ * answer. Seat 1's turn is not seat 2's decision, so a decision credited to the active seat is credited wrongly.
+ */
+function aiVersusAi(demo = false) {
+  const state = game(['main-character', 'researcher', 'rival'], {
+    1: 'charmander',
+    2: 'eevee',
+  });
+  for (const player of state.players) player.team[0]!.abilityReady = false;
+  state.activeSeatIndex = 1;
+  const store = createGameStore({ demo: () => demo });
+  store.restore({ state: rig(state, 1, 6), log: createGameLog(state) });
+  declare(store, 'p1', { targetSeatIndex: 2 });
+  expect(pointOf(store)!.seatIndex).toBe(2);
+  expect(stateOf(store).activeSeatIndex).toBe(1);
+  return store;
+}
+
+test.each(POINTS)(
+  "%s: the demo panel names each of the AI's options in words, never 'Another option' (§3, §4.4)",
+  (point, reach) => {
+    const state = stateOf(reach());
+    const enabledActions = legalActions(state, 1).enabled;
+    const options = enabledActions.map((action) => ({
+      id: action.id,
+      probability: 1 / enabledActions.length,
+    }));
+    const choice = enabledActions.at(-1)!.id;
+    const demo = demoChoiceOf({
+      answer: { source: 'jev', choice },
+      detail: readJevDetail(fakeJevAnswer({ choice, options })),
+      decisionPoint: point,
+      enabledActions,
+      observation: observe(state, 1),
+      viewerSeat: 0,
+    })!;
+    const labels = Object.fromEntries(demo.rows.map((row) => [row.id, row.label]));
+    expect(Object.values(labels)).not.toContain(t('demo.option.other'));
+    expect(new Set(Object.values(labels)).size).toBe(enabledActions.length);
+    if (point === 'pvp_response') {
+      expect(labels).toEqual({
+        'accept-pvp': t('demo.option.acceptBattle'),
+        'decline-pvp': t('demo.option.declineBattle'),
+      });
+    } else if (point === 'ability_window') {
+      expect(labels['pass-window']).toBe(t('demo.option.noAbility'));
+    } else {
+      expect(labels['reward:coins']).toBe(t('demo.option.rewardCoins'));
+      expect(Object.values(labels).some((label) => label.startsWith('Evolve '))).toBe(true);
+    }
+  },
+);
+
+test('the Backup bot badge is for the AI that answered, not the seat whose turn it is (§3, §4.4)', async () => {
+  const store = aiVersusAi();
+  serve({ fallback: lastOf });
   expect(await store.playOpponent(new AbortController().signal)).toBe(true);
-  expect(stateOf(store).phase.kind).toBe('strategy');
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(store.getView()!.feed.findLast((entry) => entry.decision)).toMatchObject({
+    decidedBy: 2,
+    decision: { source: 'fallback', fallbackReason: 'network' },
+  });
+  const badges = backupSeats(store.getView()!, null);
+  expect([...badges.keys()]).toEqual([2]);
+});
+
+test('a decision Jev answered gives no Backup bot badge to either seat (§3)', async () => {
+  const store = aiVersusAi();
+  serve({ decide: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  expect(backupSeats(store.getView()!, null).size).toBe(0);
+});
+
+test('the demo panel names the AI that answered, not the seat whose turn it is (§3, §4.4)', async () => {
+  const store = aiVersusAi(true);
+  serve({ fallback: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  const shown = latestJevChoice(store.getView()!);
+  expect(shown).toMatchObject({ choice: { source: 'fallback' }, entry: { decidedBy: 2 } });
+  render(<JevChoicePanel view={store.getView()!} />);
+  const named = screen.getByText(/ · /, { selector: '.jev-decision' }).textContent!;
+  expect(named).toContain(seatLabel(2, 0));
+  expect(named).not.toContain(seatLabel(1, 0));
+});
+
+/** Seat 1's turn: it challenged AI seat 2, which accepted and now owes its defender Ability window (seat 1 has none). */
+function aiVersusAiWindow(demo: boolean) {
+  const state = game(['main-character', 'researcher', 'rival'], {
+    1: 'charmander',
+    2: 'charmander',
+  });
+  for (const player of state.players) player.team[0]!.abilityReady = false;
+  state.players[2]!.team[0]!.abilityReady = true;
+  state.activeSeatIndex = 1;
+  const store = createGameStore({ demo: () => demo });
+  store.restore({ state: rig(state, 1, 6), log: createGameLog(state) });
+  declare(store, 'p1', { targetSeatIndex: 2 });
+  send(store, { actorId: 'p2', kind: 'respond_pvp', payload: { accept: true } });
+  settle(store);
+  expect(stateOf(store).phase).toMatchObject({ kind: 'pvp', battle: { step: 'defender_window' } });
+  expect(pointOf(store)!.seatIndex).toBe(2);
+  expect(stateOf(store).activeSeatIndex).toBe(1);
+  return store;
+}
+
+test("seat 2 passing its defender Ability window on seat 1's turn is credited to seat 2 in the heading, the result and the event log (§4.4)", async () => {
+  const store = aiVersusAiWindow(true);
+  serve({
+    fallback: (asked) => asked.enabledActions.find((action) => action.id === 'pass-window')!.id,
+  });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  const shown = latestJevChoice(store.getView()!);
+  expect(shown).toMatchObject({ entry: { decidedBy: 2, record: { action: { kind: 'skip' } } } });
+  render(<JevChoicePanel view={store.getView()!} />);
+  const heading = screen.getByText(/ · /, { selector: '.jev-decision' }).textContent!;
+  expect(heading).toContain(seatLabel(2, 0));
+  expect(heading).not.toContain(seatLabel(1, 0));
+  const result = screen.getByText(/ continued past /, { selector: '.jev-result li' }).textContent!;
+  expect(result).toContain(seatLabel(2, 0));
+  expect(result).not.toContain(seatLabel(1, 0));
+  // The event log reads the same helper.
+  const logged = turnMessages(shown!.entry, 0).map(({ text }) => text);
+  expect(logged).toHaveLength(1);
+  expect(logged[0]).toContain(seatLabel(2, 0));
+  expect(logged[0]).not.toContain(seatLabel(1, 0));
+});
+
+test('an answer the engine does not list is refused, never replaced by the first listed choice (§3.1)', async () => {
+  const store = pvpResponse();
+  const before = stateHash(stateOf(store));
+  serve({ decide: () => 'not-an-action', fallback: () => 'not-an-action' });
+  await expect(store.playOpponent(new AbortController().signal)).rejects.toThrow();
+  expect(stateHash(stateOf(store))).toBe(before);
+});
+
+test("an AI target's Pickpocket reaction is asked at ability_window with no battle facts, and the server's answer is applied (§4.5, §5.3)", async () => {
+  const state = game(['main-character', 'researcher'], { 1: 'snorlax' });
+  state.players[1]!.team[0]!.abilityReady = true;
+  state.players[0]!.items = [
+    { instanceId: 'pickpocket:1', itemId: 'pickpocket', name: 'Pickpocket', visibility: 'secret' },
+  ];
+  const store = storeOf(state);
+  const used = send(store, {
+    actorId: 'p0',
+    kind: 'use_item',
+    payload: { itemInstanceId: 'pickpocket:1', targetSeatIndex: 1 },
+  } as never);
+  if ('rejected' in used) throw new Error(used.reason);
+  expect(stateOf(store).pendingPickpocket).toBeDefined();
+  expect(pointOf(store)!.seatIndex).toBe(1);
+  const calls = serve({ decide: lastOf });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  expect(calls.decide).toHaveLength(1);
+  expect(calls.decide[0]).toMatchObject({ decisionPoint: 'ability_window', seatIndex: 1 });
+  expect(calls.decide[0]!.facts.battle).toBeUndefined();
+  expect(stateOf(store).pendingPickpocket).toBeUndefined();
+  expect(store.getView()!.feed.findLast((entry) => entry.decision)!.decision).toMatchObject({
+    source: 'jev',
+  });
 });
 
 test('the outcome stays on screen while the rivals play (§6.1)', () => {

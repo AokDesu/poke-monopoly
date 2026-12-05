@@ -52,7 +52,7 @@ const memo = (build: () => GameState): (() => GameState) => {
 };
 
 const even: BattleTable = { seed: 3, humanClass: 'researcher' };
-const underdog: BattleTable = { seed: 3, humanClass: 'rival' };
+export const underdog: BattleTable = { seed: 3, humanClass: 'rival' };
 const favoured: BattleTable = { seed: 3, humanClass: 'researcher', aiExtras: ['gyarados'] };
 
 const GROUPS: readonly Group[] = [

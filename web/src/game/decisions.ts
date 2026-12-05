@@ -31,3 +31,7 @@ export function decisionTally(
   }
   return tally;
 }
+
+/** The AI seat a feed entry's decision belongs to: the seat that answered, not the seat whose turn it was (§4.4). */
+export const decidingSeat = (entry: Pick<SeatFeedEntry, 'before' | 'decidedBy'>): number =>
+  entry.decidedBy ?? entry.before.activeSeatIndex;
