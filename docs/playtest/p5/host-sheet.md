@@ -29,7 +29,7 @@ ANTHROPIC_API_KEY=<Haiku key>
 HAIKU_ENABLED=true
 ```
 
-Replace both placeholders privately. Never put keys in an agent sandbox, browser, log or commit. Omit `DEMO_MODE` from `.env`. Run `unset DEMO_MODE JEV_ENABLED HAIKU_ENABLED` so the terminal does not override the file, then run `npm start` in the foreground. If port 8787 is occupied, identify the process; do not stop an unrelated server or play on its page.
+Replace both placeholders privately. Never put keys in an agent sandbox, browser, log or commit. Omit `DEMO_MODE` from `.env`. Run `unset DEMO_MODE JEV_ENABLED HAIKU_ENABLED` so the terminal does not override the file, then run `npm start` in the foreground. If port 8787 is occupied, use the commands in [protocol §3, step 1](../PROTOCOL.md#3-set-up-before-the-participant-arrives) to identify the holder. Stop it if you own it, or have its owner free the port, then start P5. Never play on the other process's page.
 
 The THB 20 cap counts Jev spend per UTC day. Haiku has its own limits and also counts toward the combined project cap; the Jev cap does not limit Haiku.
 

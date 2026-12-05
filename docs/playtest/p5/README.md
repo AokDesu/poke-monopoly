@@ -28,10 +28,12 @@ Use your own stream letter in the file name. The template `docs/playtest/session
 
 ## Build record
 
-Every P5 session uses `d5352102c6792814c097032d3feb499bdb641694`, even if `main` advances. This row records what the pinned build contains and the voice setting of the offline build check. Use `d535210` as `build_commit` in any session sheet.
+Every P5 session uses `d5352102c6792814c097032d3feb499bdb641694`, even if `main` advances. This row records what the pinned build contains and the selected live host mode. Use `d535210` as `build_commit` in any session sheet.
 
 | Date | Commit (7 characters) | Social window | Presets | Abilities | PvP and Gym | Event cards | Deal Cards | Promises | Greedy and Cautious both playable | Voice (AI-written speech) offered |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-05 | `d535210` | yes | yes | yes | yes | yes | yes | yes | yes | no |
+| 2026-12-05 | `d535210` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 
-The pinned build includes the redesign, local multiplayer setup, How to play, Deal Cards, and the #140 acceptance fixes. "Voice" is `no` for the keyless build check, not a limit of this commit. The [host sheet](host-sheet.md) enables AI-written speech for live play; check its actual status on the host before each session (protocol section 3, step 6).
+Use `yes` or `no` for each feature. "Social window" is the topic buttons (pull request #212), "Presets" is pull request #213, "Abilities" is #209, "PvP and Gym" is #210, "Event cards" is #211, and "Greedy and Cautious both playable" is issue #226. "Voice" is yes only if the machine that serves the sessions has AI-written speech on (protocol section 3, step 6). The row reflects the selected voice-on mode; confirm it on the host before each session. The separate keyless build check uses voice off.
+
+The pinned build also includes the redesign, local multiplayer setup, How to play, and the #140 acceptance fixes.
