@@ -2,7 +2,7 @@
 
 Spec: §8 (Human layer), §9 (no personal data), §10 C5.
 
-The protocol is [`../PROTOCOL.md`](../PROTOCOL.md). This folder holds the round's build record, [host sheet](host-sheet.md) and any completed session sheets. The protocol (sections 2 and 3) defines the round code, seed range and fixed setup.
+The protocol is [`../PROTOCOL.md`](../PROTOCOL.md). This folder holds the round's build record, [host sheet](host-sheet.md) and any completed session sheets. The [interim crew results](results.md) cover the pinned build; they are not participant session data. The protocol (sections 2 and 3) defines the round code, seed range and fixed setup.
 
 | Item | Value |
 |---|---|

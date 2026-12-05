@@ -153,7 +153,8 @@ Spec §1: a target (the 95th percentile at or under the limit in §1), "report a
 |Evidence|Status|What it can show|Limits|Stream|
 |---|---|---|---|---|
 |`docs/jev-spike-report.md`, section "Latency"|have|Live request latency from a home network, with the request deadlines of spec §5.6 compared.|A request-level measurement on synthetic state, not decision time per turn. Network and city are recorded for part of the runs only.|B|
-|`docs/playtest/g1/ai-latency.md`, "Results"|have|The one measurement of AI decision time per turn from real play.|Its own words: provisional, from one team game, "not a gate measurement". It covers Strategy and Encounter only and predates the Sell fix.|B|
+|`docs/playtest/g1/ai-latency.md`, "Results"|have|An early measurement of AI decision time per turn.|Its own words: provisional, from one team game, "not a gate measurement". It covers Strategy and Encounter only and predates the Sell fix.|
+|[P5 crew results](../playtest/p5/results.md#live-usage-and-g1)|have, provisional|Jev turn latency over 19 logged turns.|One live crew game on the pinned P5 build; not a participant latency sample.|B|
 |Per-session decision time from each live-Jev playtest, read with `npm run usage -- --log <file>` (`docs/playtest/PROTOCOL.md`, section 1)|pending|Decision time per turn over real participant sessions.|Needs sessions run on a build with live Jev. None is committed.|B and C|
 |Decision time over the Jev-in-the-loop game set, the paired Hard against Normal duel (`docs/experiments/g2-hard-vs-normal.md`, "Decision latency and fallbacks by difficulty")|have|End-to-end decision time, measured around the whole decision including the Jev request: Hard p50 / p95 469 / 661 ms, AI turn p95 1,079 ms; Normal 258 / 294 ms, AI turn p95 550 ms. Separately, the fallback policy chose 65.2% of Hard and 73.1% of Normal actions, mostly because a valid Jev answer came back below the confidence threshold (`low_confidence` 56.8% and 64.8%).|The decision counts (5,549 Hard, 16,989 Normal) include about 8% `missing_facts` fallbacks (0.084 Hard, 0.083 Normal) that sent no Jev request. The source does not split the time between Jev and the fallback policy, so no figure here is Jev's time alone. Two seats, Greedy, one machine and its load on 2 Dec 2026 ([L11](#part-f-limitations)).|B|
 |Decision time for fallback or policy-only games|not claimed|n/a|The criterion is about Jev. Fallback timing is not a claim.|n/a|
@@ -167,7 +168,7 @@ Spec §1: playtest with the Human-layer cohort, reported with no claim of statis
 |Evidence|Status|What it can show|Limits|Stream|
 |---|---|---|---|---|
 |`docs/playtest/PROTOCOL.md` section 6 (the four questions) and `docs/playtest/session-sheet.csv` (column `q2_opponent_personality`)|have|How the answers will be collected. The protocol is the method.|A method, not results.|C|
-|`docs/playtest/p5/README.md`, with the Cycle 5 sheets `docs/playtest/p5/session-sheet-<host>.csv`|pending|The participants' answers about each rival's personality, one row per session.|No Cycle 5 sheet is committed yet and its build record is blank. The README says no sheet is committed before its first real row.|C|
+|`docs/playtest/p5/README.md`, with the Cycle 5 sheets `docs/playtest/p5/session-sheet-<host>.csv`|pending|The participants' answers about each rival's personality, one row per session.|The build is pinned. No participant answers are available from the crew playtest.|C|
 |`docs/playtest/g1/session-sheet-A.csv`, `docs/playtest/g1/session-sheet-B.csv`|have|Early answers from the gate G1 round. Question 2 is answered there.|A different round, a much earlier build, and Jev off in some sessions. Do not mix G1 and Cycle 5 rows in one table.|C|
 |Statistical significance of any personality finding|not claimed|n/a|Spec §1 and §8 say none is claimed.|n/a|
 
@@ -234,9 +235,9 @@ Owner: C (AokDesu). Gate: report issues and findings from a playtest, with no ar
 
 |Claim|Evidence|Status|Limits|
 |---|---|---|---|
-|The playtest followed a written protocol that stores no personal data|`docs/playtest/PROTOCOL.md`|have|A method. Participants appear as codes only.|
+|The participant protocol stores no personal data|`docs/playtest/PROTOCOL.md`|have|A method, not proof that participant sessions ran. Participants appear as codes only.|
 |Gate G1 (a gate of cycle 2) has a verdict|`docs/release/engine-triage.md`, ET-07; `docs/playtest/g1/ai-latency.md`|pending|`docs/playtest/g1/G1-report.md` does not exist. See [L1](#part-f-limitations).|
-|Cycle 5 findings, issues prioritised|`docs/playtest/p5/`; epic [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|pending|No sheet committed yet.|
+|Cycle 5 findings, issues prioritised|[P5 crew results](../playtest/p5/results.md#ranked-findings); epic [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|have, interim|Two non-blocking findings from crew testing; no human-participant sessions reported.|
 
 ## Part C: policy-only results
 
@@ -293,7 +294,7 @@ These are neither policy-only nor Jev-only, so they have their own tables. Spend
 |Figure the report will quote|Source file and place|Produced by|Status|
 |---|---|---|---|
 |Game length, drop-off, meaningful choices, hesitation counts and the four answers, per participant code. `P5` game length starts at "Go to the board", `G1` at the first-player roll, so the two are not comparable: quote them apart, never pooled (`docs/playtest/p5/README.md`)|`docs/playtest/p5/session-sheet-<host>.csv`|Facilitators, following `docs/playtest/PROTOCOL.md`|pending|
-|The build each session ran on|`docs/playtest/p5/README.md`, "Build record"|The build check|pending (the row is blank)|
+|The pinned build used for the crew playtest|[P5 build record](../playtest/p5/README.md#build-record)|The build check and crew playtest|have|
 |Gate G1 sheets and latency|`docs/playtest/g1/`|The G1 round|have, with no verdict ([L1](#part-f-limitations))|
 
 ## Part F: limitations
@@ -313,6 +314,7 @@ Each row is seeded from what is known today. Whoever assembles the report re-rea
 |L9|**The Cycle 5 playtest has no data yet and holds codes only.** Nothing in the report names a participant.|`docs/playtest/p5/README.md`; `docs/playtest/PROTOCOL.md` section 2|C|
 |L10|**Personality-swap, chat and memory paired scenarios are not claimed.** They were not run, so the report does not say that chat or memory change Jev's choices; the calibration and separation tables count recorded answers only, with small n flagged in the file.|`eval/jev/calibration-report.md`; [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)|B|
 |L11|**The Jev-in-the-loop game set is a two-seat Greedy duel.** The 792-game G2 duel stands in for the 100 Jev-in-the-loop games (spec §10 C5: proposed by the repository owner on #62, accepted by the stream B owner). It has no three- or four-seat games, no non-Greedy personalities, and no live Sell question, and the fallback policy made most of its decisions (65% to 73%). It supports legality, latency, fallback and spend at two seats with Greedy, and nothing about other seat counts or personalities.|`docs/experiments/g2-hard-vs-normal.md`, "Limitations"; spec §10 C5|B|
+|L12|**The Cycle 5 readout is crew evidence only.** It records no participant evidence. Keep the crew latency separate from other readouts; it does not establish G1. The usage figures cover one live crew game, not the all-host spend report.|[P5 crew results](../playtest/p5/results.md); `docs/playtest/PROTOCOL.md` section 2|B and C|
 
 ## Open items that block the final report
 
