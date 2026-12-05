@@ -29,6 +29,7 @@ import { backupSeats } from './AiTurn.tsx';
 import { JevChoicePanel, latestJevChoice } from './JevChoicePanel.tsx';
 import { seatLabel } from './labels.ts';
 import { TurnPanel } from './TurnPanel.tsx';
+import { turnMessages } from './turnMessages.ts';
 import { STATIC_PLAYBACK } from '../gallery/scenes.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -743,6 +744,48 @@ test('the demo panel names the AI that answered, not the seat whose turn it is (
   const named = screen.getByText(/ · /, { selector: '.jev-decision' }).textContent!;
   expect(named).toContain(seatLabel(2, 0));
   expect(named).not.toContain(seatLabel(1, 0));
+});
+
+/** Seat 1's turn: it challenged AI seat 2, which accepted and now owes its defender Ability window (seat 1 has none). */
+function aiVersusAiWindow(demo: boolean) {
+  const state = game(['main-character', 'researcher', 'rival'], {
+    1: 'charmander',
+    2: 'charmander',
+  });
+  for (const player of state.players) player.team[0]!.abilityReady = false;
+  state.players[2]!.team[0]!.abilityReady = true;
+  state.activeSeatIndex = 1;
+  const store = createGameStore({ demo: () => demo });
+  store.restore({ state: rig(state, 1, 6), log: createGameLog(state) });
+  declare(store, 'p1', { targetSeatIndex: 2 });
+  send(store, { actorId: 'p2', kind: 'respond_pvp', payload: { accept: true } });
+  settle(store);
+  expect(stateOf(store).phase).toMatchObject({ kind: 'pvp', battle: { step: 'defender_window' } });
+  expect(pointOf(store)!.seatIndex).toBe(2);
+  expect(stateOf(store).activeSeatIndex).toBe(1);
+  return store;
+}
+
+test("seat 2 passing its defender Ability window on seat 1's turn is credited to seat 2 in the heading, the result and the event log (§4.4)", async () => {
+  const store = aiVersusAiWindow(true);
+  serve({
+    fallback: (asked) => asked.enabledActions.find((action) => action.id === 'pass-window')!.id,
+  });
+  expect(await store.playOpponent(new AbortController().signal)).toBe(true);
+  const shown = latestJevChoice(store.getView()!);
+  expect(shown).toMatchObject({ entry: { decidedBy: 2, record: { action: { kind: 'skip' } } } });
+  render(<JevChoicePanel view={store.getView()!} />);
+  const heading = screen.getByText(/ · /, { selector: '.jev-decision' }).textContent!;
+  expect(heading).toContain(seatLabel(2, 0));
+  expect(heading).not.toContain(seatLabel(1, 0));
+  const result = screen.getByText(/ continued past /, { selector: '.jev-result li' }).textContent!;
+  expect(result).toContain(seatLabel(2, 0));
+  expect(result).not.toContain(seatLabel(1, 0));
+  // The event log reads the same helper.
+  const logged = turnMessages(shown!.entry, 0).map(({ text }) => text);
+  expect(logged).toHaveLength(1);
+  expect(logged[0]).toContain(seatLabel(2, 0));
+  expect(logged[0]).not.toContain(seatLabel(1, 0));
 });
 
 test('an answer the engine does not list is refused, never replaced by the first listed choice (§3.1)', async () => {
