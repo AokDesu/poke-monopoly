@@ -30,7 +30,10 @@ export function CoinIcon({ className = 'size-9' }: { className?: string }) {
   );
 }
 
-/** The capture ball, as the logo mark: red top, white bottom, dark band and button. */
+/**
+ * The capture ball, as the logo mark: red top, white bottom, dark band and button. The browser tab
+ * icon, `public/favicon.svg`, is the same drawing; change both together.
+ */
 export function BallIcon({ className = 'size-9' }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 32 32" className={className}>
