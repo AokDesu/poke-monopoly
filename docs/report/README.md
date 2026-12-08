@@ -2,7 +2,7 @@
 
 Issue [#223](https://github.com/AokDesu/poke-monopoly/issues/223), under [#66](https://github.com/AokDesu/poke-monopoly/issues/66). Spec: §1 (success criteria), §8 (the four verification layers), §9 (spend), §10 C6 (the report separates policy-only results from Jev results), §11 step 8.
 
-Runbook and key handling for the server that writes the usage logs this report quotes: [../runbook.md](../runbook.md).
+Runbook and key handling for the server, and for the `npm run usage` summary this report quotes: [../runbook.md](../runbook.md).
 
 This folder is the scaffold of the course report. It holds no results. Course staff can open this file and see what the report will claim, which committed file backs each claim, who writes each part, and what is still open, before any prose is written. The slide deck is assembled from the same index.
 
