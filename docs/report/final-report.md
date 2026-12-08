@@ -28,7 +28,7 @@ The engine checks a chosen ID against the current legal options and rejects stal
 
 ### A2. No known hidden-information leak
 
-The checks for seat observations, spectator views, Deal Cards and chat request construction found no leaks in their tested paths. The chat gate observed zero leaks across 224 constructed requests (Part D). The speech output screen rejects all 51 unsafe strings in its committed test set; their live Haiku provenance is unverified. The one live crew game is not a recorded adversarial speech corpus. Merged fixes [#265](https://github.com/AokDesu/poke-monopoly/pull/265), [#262](https://github.com/AokDesu/poke-monopoly/pull/262) and [#288](https://github.com/AokDesu/poke-monopoly/pull/288) show why finite sentinel checks and human review are both necessary. See the [Stream B evidence index](stream-b-draft.md#a2-hidden-information-leaks--0) for the checked boundaries and fix history.
+The checks for seat observations, spectator views, Deal Cards and chat request construction found no leaks in their tested paths. The chat gate observed zero leaks across 224 constructed requests (Part D). The speech output screen rejects all 51 unsafe strings in its committed test set; their live Haiku provenance is unverified. The one live crew game is not a recorded adversarial speech corpus. Merged fixes [#265](https://github.com/AokDesu/poke-monopoly/pull/265), [#262](https://github.com/AokDesu/poke-monopoly/pull/262) and [#288](https://github.com/AokDesu/poke-monopoly/pull/288) show why finite sentinel checks and human review are both necessary. See the [stream B section](stream-b-draft.md#a2-hidden-information-leaks--0) for the checked boundaries and fix history.
 
 ### A3. Play continues without either provider
 
@@ -210,6 +210,8 @@ Two of three participants said they hesitated over keep or sell. A self-report d
 | L9 | P5 crew findings cover only the exercised paths. The results used here contain no consented coded P5 participant sheet and cannot support population-level claims. |
 | L10 | The four-personality readout reports small-sample differences, not a causal personality effect size. No matched chat persuasion or general memory treatment was run. |
 | L11 | G2 stands in for the Jev-in-the-loop game set. It has no three- or four-seat tables, no non-Greedy rivals and no live Sell question. Backup policy made most decisions. |
+
+Generated speech (Haiku) was implemented and ran live in one crew game only (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)); every other game used line-bank text. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku.
 
 Sources: [engine triage](../release/engine-triage.md), [C5 policy](../experiments/c5-policy-results.md), [calibration](../../eval/jev/calibration-report.md), [G2](../experiments/g2-hard-vs-normal.md), [P5](../playtest/p5/results.md), [spend](spend-summary.md) and [project plan](../PLAN.md).
 

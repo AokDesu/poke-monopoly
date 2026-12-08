@@ -6,7 +6,7 @@ Runbook and key handling for the server, and for the `npm run usage` summary thi
 
 Start with the [assembled report](final-report.md), [all-host spend reconciliation](spend-summary.md) or [12-slide speaker script](slide-script.md). The [course deliverable format](../PLAN.md#course-deliverable-format) applies to the shared team submission.
 
-The outline below and [Stream B draft](stream-b-draft.md) are historical evidence indexes. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report.
+The outline below is a historical evidence index. [Final report, stream B](stream-b-draft.md) holds that stream's sections and evidence tables. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report.
 
 ## How to read this outline
 
@@ -319,6 +319,8 @@ Each row is seeded from what is known today. Whoever assembles the report re-rea
 | L10 | **Personality-swap, chat and memory paired scenarios are not claimed.** They were not run, so the report does not say that chat or memory change Jev's choices; the calibration and separation tables count recorded answers only, with small n flagged in the file.                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `eval/jev/calibration-report.md`; [A7](#a7-personality-or-messages-change-choices-in-controlled-scenarios)                                                                                                | B          |
 | L11 | **The Jev-in-the-loop game set is a two-seat Greedy duel.** The 792-game G2 duel stands in for the 100 Jev-in-the-loop games (spec §10 C5: proposed by the repository owner on #62, accepted by the stream B owner). It has no three- or four-seat games, no non-Greedy personalities, and no live Sell question, and the fallback policy made most of its decisions (65% to 73%). It supports legality, latency, fallback and spend at two seats with Greedy, and nothing about other seat counts or personalities.                                                                                                                                                                                                            | `docs/experiments/g2-hard-vs-normal.md`, "Limitations"; spec §10 C5                                                                                                                                       | B          |
 
+Generated speech (Haiku) was implemented and ran live in one crew game only (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)); every other game used line-bank text. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku.
+
 ## Open items that block the final report
 
 None of these is done by this folder.
@@ -328,4 +330,4 @@ None of these is done by this folder.
 - The held-out policy-only run and its report: tickets under [#61](https://github.com/AokDesu/poke-monopoly/issues/61).
 - Cycle 5 participant sessions: [#63](https://github.com/AokDesu/poke-monopoly/issues/63).
 - A verdict for gate G1 and a re-measure of decision time after the Sell fix: [#52](https://github.com/AokDesu/poke-monopoly/issues/52).
-- The speech items for the eval set, recorded by a person with the Haiku key.
+- Speech items against recorded Haiku replies are not claimed: no recorded Haiku replies exist, and Haiku ran live in one crew game only ([P5 crew results](../playtest/p5/results.md#live-usage-and-g1)).
