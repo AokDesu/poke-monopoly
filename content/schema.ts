@@ -77,7 +77,6 @@ const classesSchema = z
   .array(
     contentSchema.shape.classes.element.extend({
       passiveText: id,
-      stretch: z.boolean().default(false),
     }),
   )
   .superRefine(uniqueIds('class'));

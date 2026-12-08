@@ -65,18 +65,16 @@ export function ballItemId(ballType: 'poke' | 'great' | 'ultra'): string {
 }
 
 /**
- * Core classes in content order; stretch classes stay out until after G2 (spec §1). A class is
+ * Classes in content order (spec §1, Appendix A). A class is
  * open when its whole kit works in the browser: a class is playable once the engine implements
  * its passive, and Rival's once-per-Lap forced challenge now has its control in Strategy.
  */
-export const classOptions: readonly ClassOption[] = content.classes
-  .filter((entry) => !entry.stretch)
-  .map((entry) => ({
-    id: entry.id,
-    starterSpeciesIds: entry.starterSpeciesIds,
-    classItemId: entry.classItemId,
-    playable: entry.passive !== undefined,
-  }));
+export const classOptions: readonly ClassOption[] = content.classes.map((entry) => ({
+  id: entry.id,
+  starterSpeciesIds: entry.starterSpeciesIds,
+  classItemId: entry.classItemId,
+  playable: entry.passive !== undefined,
+}));
 
 /**
  * Pokémon types the content tags use (every tag in `content/species.json` except the `cute`

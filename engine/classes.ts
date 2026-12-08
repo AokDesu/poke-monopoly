@@ -11,6 +11,7 @@ import type {
 export type ClassBonusHook =
   | { kind: 'catch'; player: Player; speciesTags: readonly string[] }
   | { kind: 'combat'; battle: 'pvp' | 'gym' }
+  | { kind: 'hostile_shop_discount' }
   | {
       kind: 'sale';
       pokemon: PokemonInstance;
@@ -44,6 +45,13 @@ export function classBonus(content: Content, classId: string, hook: ClassBonusHo
     case 'combat_bonus':
       // D14: the Rival's +1 applies to both PvP roles, never at a Gym.
       return hook.kind === 'combat' && hook.battle === 'pvp' ? 1 : 0;
+    case 'hostile_shop_discount':
+      return hook.kind === 'hostile_shop_discount' ? 2 : 0;
+    case 'rare_sale_bonus':
+      return hook.kind === 'sale' &&
+        effectiveForm(content, hook.pokemon.speciesId).rarity === 'rare'
+        ? 2
+        : 0;
     case 'turn_start_team_heal':
     case undefined:
       return 0;

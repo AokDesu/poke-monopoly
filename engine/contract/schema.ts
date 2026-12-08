@@ -140,6 +140,8 @@ export const contentSchema = z.strictObject({
           'bug_catch_sale_bonus',
           'turn_start_team_heal',
           'combat_bonus',
+          'hostile_shop_discount',
+          'rare_sale_bonus',
         ])
         .optional(),
     }),

@@ -153,11 +153,11 @@ describe('Appendix A baseline, copied exactly (spec §4.1, §4.5, §4.6)', () =>
     expect(content.items.filter((item) => item.kind === 'utility')).toHaveLength(7);
   });
 
-  test('6 core classes and 2 stretch classes with their starters, passives and items', () => {
+  test('all eight classes with their Appendix A starters, passives and items', () => {
     const table = specRows('| Class |');
     expect(
       content.classes.map((entry) => [
-        entry.stretch ? `${entry.name} *(stretch)*` : entry.name,
+        entry.name,
         entry.starterSpeciesIds.length > 1
           ? `Choose ${entry.starterSpeciesIds.map(speciesName).join(' / ')}`
           : speciesName(entry.starterSpeciesIds[0]!),
@@ -165,10 +165,6 @@ describe('Appendix A baseline, copied exactly (spec §4.1, §4.5, §4.6)', () =>
         itemName(entry.classItemId),
       ]),
     ).toEqual(table);
-    expect(content.classes.filter((entry) => entry.stretch).map((entry) => entry.id)).toEqual([
-      'team-rocket',
-      'collector',
-    ]);
   });
 
   test('events e1 to e6 carry the §4.6 text', () => {
@@ -332,7 +328,7 @@ describe('the parsed content is the engine’s Content', () => {
         Object.keys,
       ),
     );
-    const authoringOnly = ['passiveText', 'inEncounterPool', 'bonus', 'effect', 'stretch'];
+    const authoringOnly = ['passiveText', 'inEncounterPool', 'bonus', 'effect'];
     expect(authoringOnly.filter((key) => keys.has(key))).toEqual([]);
     expect(engineContent.species).toHaveLength(19);
     expect(engineContent.evolutions).toEqual(content.evolutions);
@@ -418,6 +414,8 @@ describe('the parsed content is the engine’s Content', () => {
       'nurse-joy': 'turn_start_team_heal',
       fisherman: 'water_catch_bonus',
       'bug-catcher': 'bug_catch_sale_bonus',
+      'team-rocket': 'hostile_shop_discount',
+      collector: 'rare_sale_bonus',
     });
     const seat = (classId: string, seatIndex: number, starterSpeciesId: string) => ({
       actorId: `player-${seatIndex}`,

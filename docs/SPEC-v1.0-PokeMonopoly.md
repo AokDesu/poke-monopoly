@@ -36,6 +36,7 @@ Rights boundary: the assessed build uses original or appropriately licensed name
 |---|---|---|---|
 | Standard mode | Quick 2 Laps only; Standard waited on session-length evidence | Standard 3 Laps joins Quick in setup | v1.2, owner decision, 8 Dec 2026 |
 | Hard difficulty | Easy and Normal only after G2 | Easy, Normal and Hard in setup; no AI tuning change | v1.2, owner decision, 8 Dec 2026 |
+| Playable classes | Six classes; Team Rocket and Collector were cut | All eight classes are selectable with their Appendix A passives | v1.2, owner decision, 8 Dec 2026 |
 
 ## 1. Goal, hypotheses and success criteria (Specify)
 
@@ -66,8 +67,8 @@ What must be proven:
 ### Delivery scope
 
 - Local play has 2–4 seats in total, with any mix of human and AI seats and at least one human. Watch mode has 2–4 AIs and no human seat. Setup offers Quick 2 Laps and Standard 3 Laps in solo, local multiplayer and watch mode. Random All can pick either.
-- 6 core classes with passive abilities. Team Rocket and Collector are cut (§10).
-- Content is tiered: core is the starter lines of the 6 classes; the target is 19 base species with evolution lines and Abilities.
+- 8 playable classes with passive abilities, including Team Rocket and Collector (Appendix A).
+- Content is tiered: core is the original six starter lines; the target is 19 base species with evolution lines and Abilities.
 - 3 Ball types, 7 utility items, one board and 6 events. No Market, Buyer or Trend.
 - 4 personality presets. Three difficulty levels: Easy, Normal and Hard (§5.6, §10).
 - Short chat through preset topics, instant-trade Deal Cards, and one promise type (`no_attack`). Pokémon-for-Pokémon deals and typed chat are not in this build.
@@ -307,6 +308,7 @@ Each turn has three budgets. They do not accumulate, and inventory and cooldown 
 
 - Always shows all 3 Balls plus 2 distinct random utility items.
 - Buy at most 1 unit or skip; no refresh.
+- Team Rocket pays 2 fewer coins for each hostile utility item offered (minimum 1). Balls and other utility items keep their normal prices.
 
 **C4 Shop pool (#58):** draw the 2 utility offers without replacement from all 7 Appendix A utility items using the logged RNG. Payment goes to the bank. Bought items are secret. See the [Shop contract](engine-contract.md#shop-issue-29).
 
@@ -361,7 +363,7 @@ Each turn has three budgets. They do not accumulate, and inventory and cooldown 
 2. **Sale price:**
    - `saleBasis`: Rescue = 0; an Original Starter still in base form = 5; everything else uses the Base Sale of its current form.
    - A tired Pokémon uses `round(saleBasis×0.8)` before the class bonus.
-   - Class bonuses apply only in the Sell Phase at Start. Bug Catcher adds +2 to each sold Pokémon whose current species is tagged `bug`, after the tired adjustment; Rescue Starters receive no sale bonus.
+   - Class bonuses apply only in the Sell Phase at Start. Bug Catcher adds +2 to each sold Pokémon whose current species is tagged `bug`, after the tired adjustment. Collector adds +2 to each sold Pokémon whose current form is rare. Rescue Starters receive no sale bonus.
    - **Approved rule (captain, 2026-10-07):** a once-per-Lap sale bonus such as the Researcher's applies once per Sell Phase, to the sold Pokémon with the highest `saleBasis` (ties broken by lowest instance ID), so the result never depends on the order the player lists them. A Rescue Starter never receives it, and selling nothing does not use it.
 3. **Game end:**
    - When the first player reaches the Lap target, announce the Final Table Round and play until every seat has had the same number of turns.
@@ -794,7 +796,7 @@ Each layer covers what the one below misses.
   - Bug fixes from playtest and sim; clean-install check of the frozen build.
 - **Code freeze on Wed 9 Dec.** After it, only a fix for a failing §11 step may change code, and the report says which.
 - **Exit:** complete §8 result tables with n; playtest issues prioritised; the §11 demo runs end-to-end from a clean install on the frozen build.
-- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (G2 originally shipped 2 levels; superseded by the 8 Dec owner decision above). Not planned: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev-in-the-loop games.
+- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (G2 originally shipped 2 levels; superseded by the 8 Dec owner decision above). The owner reopened Team Rocket and Collector for this build (v1.2, §0). The chat card rework (#257) and the extra 200 Jev-in-the-loop games remain out.
 
 ### C6 · 10–14 Dec · M6 "Report + demo" (no new features)
 
@@ -808,7 +810,7 @@ Each layer covers what the one below misses.
 **Cut order when time runs short:**
 
 1. Database and public hosting.
-2. Stretch classes.
+2. Extra classes (Team Rocket and Collector; kept for v1.2).
 3. Monte Carlo/Hard.
 4. Animation and decorative graphs.
 5. Free-text chat.
@@ -868,8 +870,8 @@ The prototype succeeds when players enjoy the decisions, feel that each opponent
 | Nurse Joy | Chansey | Loses no coins on a PvP loss; removes the team's tired status at turn start | Price Shield |
 | Bug Catcher | Caterpie | +1 catch against bug; sells bug +2 | Sticky Web |
 | Researcher | Porygon | +3 on the first Pokémon sold at Start each Lap | Potion |
-| Team Rocket *(stretch)* | Rattata | Hostile items cost 2 less at the Shop (minimum 1) | Pickpocket |
-| Collector *(stretch)* | Pidgey | Sells rarity=rare +2 | Great Ball |
+| Team Rocket | Rattata | Hostile items cost 2 less at the Shop (minimum 1) | Pickpocket |
+| Collector | Pidgey | Sells rarity=rare +2 | Great Ball |
 
 Every bonus must have a real chance to trigger as a pass condition. A class does not pass just because its win rate is in range.
 

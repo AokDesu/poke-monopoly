@@ -632,13 +632,8 @@ describe('the real engine', () => {
     SIM_GAMES_MS,
   );
 
-  test('rotates only the core classes; stretch classes wait until after G2 (§1)', async () => {
-    const stretch = loadContent()
-      .classes.filter((entry) => entry.stretch)
-      .map((entry) => entry.id);
-    expect(stretch.length).toBeGreaterThan(0);
-    expect(realEngine.classIds).toHaveLength(6);
-    expect(realEngine.classIds.some((classId) => stretch.includes(classId))).toBe(false);
+  test('rotates all eight classes, including Team Rocket and Collector (§1, Appendix A)', () => {
+    expect(realEngine.classIds).toEqual(loadContent().classes.map((entry) => entry.id));
   });
 
   test('main-character plays every Starter in every seat with 2 seats', async () => {
@@ -776,7 +771,7 @@ describe('seat balance (§8 variation)', () => {
   );
 
   test.each([2, 3, 4])(
-    'over 200 games with %i seats the summary counts each core class in each seat within 1',
+    'over 200 games with %i seats the summary counts each class in each seat within 1',
     async (seats) => {
       const engine = { ...fakeEngine(), classIds: realEngine.classIds };
       const { summary } = await runSim(engine, options({ games: 200, seats, lapTarget: 1 }));

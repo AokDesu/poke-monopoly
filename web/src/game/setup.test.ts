@@ -50,11 +50,9 @@ test('the open classes are the ones whose whole kit the browser plays (§1)', ()
     'nurse-joy',
     'bug-catcher',
     'researcher',
+    'team-rocket',
+    'collector',
   ]);
-  // Rival's once-per-Lap forced challenge has its Strategy control, so the class is open (issue #135).
-  expect(classOptions.find((option) => option.id === 'rival')?.playable).toBe(true);
-  // Stretch classes stay out of setup until after G2.
-  expect(classOptions.map((option) => option.id)).not.toContain('team-rocket');
 });
 
 describe('one to three rivals reach a started game with every seat as chosen (§3, §4.1)', () => {

@@ -295,6 +295,8 @@ export const en = {
     'You lose no coins when you lose a PvP battle, and your team recovers from Tired at the start of your turn.',
   'class.passive.rival':
     'A bonus in every PvP battle, whether you challenge or are challenged. Once per Lap you can force a challenge that cannot be declined.',
+  'class.passive.team-rocket': 'Hostile items cost you less at the Shop.',
+  'class.passive.collector': 'A bonus on each rare Pokémon you sell at Start.',
   'class.rivalHas':
     '{rival} already has {class}. You can keep it and change that rival on the next step.',
 

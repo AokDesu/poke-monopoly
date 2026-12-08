@@ -12,7 +12,7 @@ Content is data. Appendix A of `docs/SPEC-v1.0-PokeMonopoly.md` is the baseline 
 | File                                | Holds                                                                                                               | Spec             |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | `content/board.json`                | The 24 squares                                                                                                      | §4.1, Appendix A |
-| `content/classes.json`              | 6 core classes and 2 `stretch: true` classes                                                                        | Appendix A       |
+| `content/classes.json`              | 8 playable classes                                                                                                  | Appendix A       |
 | `content/species.json`              | The 19 species: stats, tags, Ability                                                                                | §4.5, Appendix A |
 | `content/evolutions.json`           | Evolved forms with no species definition, and the evolution lines                                                   | §4.5, Appendix A |
 | `content/items.json`                | 3 Balls and 7 utility items                                                                                         | §4.6, Appendix A |
