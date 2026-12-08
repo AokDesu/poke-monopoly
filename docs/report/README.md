@@ -4,11 +4,9 @@ Issue [#223](https://github.com/AokDesu/poke-monopoly/issues/223), under [#66](h
 
 Runbook and key handling for the server, and for the `npm run usage` summary this report quotes: [../runbook.md](../runbook.md).
 
-This folder is the scaffold of the course report. It holds no results. Course staff can open this file and see what the report will claim, which committed file backs each claim, who writes each part, and what is still open, before any prose is written. The slide deck is assembled from the same index.
+Start with the [assembled report](final-report.md), [all-host spend reconciliation](spend-summary.md) or [12-slide speaker script](slide-script.md). The [course deliverable format](../PLAN.md#course-deliverable-format) applies to the shared team submission.
 
-Drafts of the stream B sections (A2, A3, A4, A5, A7, B2 and Part D) are in [stream-b-draft.md](stream-b-draft.md). They quote this outline's evidence and mark every live result pending.
-
-The course's required report format and length are not recorded anywhere in the repository (`docs/PLAN.md` lists only the due date), so this scaffold is plain Markdown. Whoever learns the format records it in `docs/PLAN.md` and adjusts this outline in the same pull request.
+The outline below and [Stream B draft](stream-b-draft.md) are historical evidence indexes. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report.
 
 ## How to read this outline
 

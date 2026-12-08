@@ -65,6 +65,10 @@ Why: the owner decided the re-plan in #183 on 2026-11-23: the cycle rows above w
 
 2026-12-08: owner decision for v1.2 → Team Rocket and Collector return for the frozen build with their Appendix A passives. Pokémon-for-Pokémon deals, typed chat and the chat card rework (#257) remain out.
 
+## Course deliverable format
+
+The shared team submission uses one 8–10 page report (Markdown, PDF and Word) and one 12-slide presentation (PowerPoint with speaker notes and PDF). No course template is required. The [report index](report/README.md) links the report and speaker script; private cover-page details belong only in the local submission copy.
+
 ## Rule: when dates become known
 
 When a date in the calendar table becomes known, in the same pull request:

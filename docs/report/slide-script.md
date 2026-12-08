@@ -1,0 +1,99 @@
+# Poke Monopoly — 12-slide speaker script
+
+Shared CSC493/691 presentation · Approximately 10 minutes including demo transitions. The paragraphs are speaker notes; the evidence and visual cues are not spoken. This document reflects the assembly evidence snapshot. Before deck export, reconcile S03, S10 and S11 with the approved feature changes and the clean-install freeze record. Do not replace a pending fact with a planned result.
+
+## S01 — Auditable AI rivals in a web board game
+
+**Visual:** Title and Thai subtitle, โปเก โมโนโพลี. Separate the offline evaluation headline from the overall spend; save the policy and live-game counts for their own slides.
+
+Good afternoon. Poke Monopoly is a twenty-four-space web board game for two to four seats. You can play with people on the same computer, fill seats with AI, or watch an all-AI game. The question behind the project was simple: can an AI rival make interesting choices without becoming the referee? On our recorded Jev evaluation, the scoring harness returned ninety-one point seven percent against our acceptable sets. Reported AI spend was fifty-four baht and thirty-two satang. Both results need some explanation, so we'll show what we measured, what we actually shipped, and what we cannot yet conclude.
+
+**Evidence:** [Spec §1](../SPEC-v1.0-PokeMonopoly.md#1-goal-hypotheses-and-success-criteria-specify), [Part D](final-report.md#part-d--jev-results), [spend summary](spend-summary.md).
+
+## S02 — Objectives, questions and hypotheses
+
+**Visual:** H1 fun, H2 personality and H3 engineering.
+
+We started with three questions. First, do decisions like keeping or selling, choosing a Ball, and challenging a rival make players genuinely hesitate? Second, do personality, chat and memory change what the AI does in ways we can observe? Third, can Jev choose legally, within a time and cost budget, while every rule stays auditable? Jev returns typed choices, probabilities and confidence. That made it useful for ranking options. We did not need it to count coins, resolve a battle or write the rules. We'll finish with stronger evidence on the third question than on the first two.
+
+**Evidence:** [Part A](final-report.md#part-a--objectives-and-success-criteria), [Spec §5](../SPEC-v1.0-PokeMonopoly.md#5-ai-opponents-with-jev-harness).
+
+## S03 — Game loop and shipped scope
+
+**Visual:** Board and hand frame, with catch, keep or sell, battle or evolve, and Social. Confirm the frozen setup before updating the scope matrix.
+
+Here is one trip around the board. Catching gets you a Pokémon, not an automatic point. At Start you decide whether to sell for coins now or keep it for its Ability, fights and evolution later. Social play gives players topic buttons, instant trades and a no-attack promise. Local seats share the device, and watch mode has no human seat. In the assembly snapshot, Quick was playable, there were six core classes and four personalities, and setup offered Easy and Normal. Before presenting the frozen build, we'll verify which approved options actually landed. Typed chat and Pokémon-for-Pokémon offers are outside the approved freeze scope.
+
+**Evidence:** [Spec §1 and §§3–4](../SPEC-v1.0-PokeMonopoly.md), [L4](final-report.md#part-f--limitations).
+
+## S04 — Four runtime responsibilities
+
+**Visual:** Engine, decision model, dialogue, backup policy.
+
+The engine owns the numbers, random draws, legal actions and what happens next. Jev receives the acting seat's filtered facts and ranks eligible options; it never sees the entire private table. Separately, Haiku receives only public facts to write a short line, which we screen before the player sees it. The line itself cannot change game state. If Jev is disabled, late or below the confidence floor, the backup policy takes over using the same legal options. If written speech is disabled or rejected, a line from the line bank takes its place. That separation is why game rules don't change when a service goes away.
+
+**Evidence:** [Spec §2 and §5](../SPEC-v1.0-PokeMonopoly.md), [runbook](../runbook.md).
+
+## S05 — Architecture and stream ownership
+
+**Visual:** Three-stream ownership slide and engine–server–browser boundary.
+
+Stream A owned engine rules, replay and the simulation work. Stream B owned Jev, the evaluation set, fallback and spend controls. Stream C owned the web UI, human testing and the demo and report integration. We reviewed across streams. The shared rules are that the engine has no input or output, it owns the game calculations, the AI gets no unauthorised hidden information, rule changes update the spec and tests together, and no keys go in Git. Browser code and server AI code do not import each other. People ran the paid checks on their own hosts; CI and coding worktrees used keyless, repeatable checks.
+
+**Evidence:** [House rules](../../AGENTS.md), [Spec §§6–9](../SPEC-v1.0-PokeMonopoly.md), [team setup](../team-setup.md).
+
+## S06 — Live Jev and the G2 difficulty duel
+
+**Visual:** What Jev chose beside the G2 interval. Use a measured demo result or label the illustrative probabilities; never substitute illustration for a live answer.
+
+This is a Jev-only result. In demo mode, the choice panel can show a rival's private options, probabilities and confidence. Normal play does not show them. The engine still applies the action. To test Hard, we played seven hundred and ninety-two live games in paired blocks, with two Greedy seats. Hard minus Normal was plus zero point zero zero three; the ninety-five percent interval ran from minus zero point zero four nine to plus zero point zero five six. Hard was not shown to beat Normal, so G2 recommended shipping two levels. A later decision to expose Hard would not change that experiment. The backup policy made most decisions on both levels.
+
+**Evidence:** [G2](../experiments/g2-hard-vs-normal.md#results), [Spec §11](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo).
+
+## S07 — Offline Jev accuracy, calibration and separation
+
+**Visual:** Accuracy and calibration denominators, then four-personality split counts.
+
+The offline evaluation used one hundred and thirty-six recordings from Jev version one point thirteen point zero. Our harness scored one hundred and fifty-four out of one hundred and sixty-eight rows, including twelve rule-resolved final Sell rows, and applied no illegal actions. In the two confidence buckets with at least twenty Choice rows, acceptable answers were ninety-two and ninety-seven point seven percent. That's a property of this recording, not a general calibration guarantee. On twenty-two designed personality splits with the board held fixed, the raw answers differed in eighteen states and the applied actions differed in seventeen. Those are counts, not a causal effect size or evidence that players can recognise a personality.
+
+**Evidence:** [Calibration](../../eval/jev/calibration-report.md), [Part D](final-report.md#part-d--jev-results).
+
+## S08 — Chat, privacy and written speech
+
+**Visual:** Bilingual intent and detector results; speech-screen tests shown as a separate check.
+
+Our recorded chat set contains forty intent messages and sixteen adversarial items in each language. Jev got thirty-nine English intents and thirty-eight Thai intents right. The detector caught all sixteen adversarial items in each language and flagged no ordinary messages. Separately, a request-construction test found no leaks in two hundred and twenty-four requests across two seats. The speech screen rejected fifty-one unsafe test strings, but that set does not establish live Haiku provenance. Reviews found indirect leaks even after sentinel tests existed, including a private effect changing visible odds. We fixed the known cases and say what the checks covered, not that a leak is impossible.
+
+**Evidence:** [Chat results](../../eval/jev/chat/README.md), [privacy fixes](stream-b-draft.md#a2-hidden-information-leaks--0).
+
+## S09 — Policy-only engine and Critic results
+
+**Visual:** Keyless banner, C4 completion and C5 paired matrix. No Jev metrics on this slide.
+
+These games used neither paid service. In the Cycle 4 rerun, six hundred games finished with no illegal actions or invariant failures. Half had Social enabled, and those games committed three hundred and seventy deals. In Cycle 5, we paired a configured strategy against seeded random across two-, three- and four-seat tables. All one thousand and eight measured games finished, giving five hundred and four complete pairs. None of the seven strategies met the plan's dominance rule across every context. Some helped at particular seat counts, and the intervals are wide. This tests the rules and policies we wrote; it tells us nothing about Jev understanding a relationship.
+
+**Evidence:** [C4 rerun](../c4-300-game-rerun-2-report.md), [C5 Critic](../experiments/c5-policy-results.md).
+
+## S10 — Kill switches, budgets and the honest demo
+
+**Visual:** Separate latency labels, budget bar and §11 walk. Add the freeze tag and exact commit only after a verified walk.
+
+In the live duel, Normal's turn p95 was five hundred and fifty milliseconds. In a separate crew game, it was one thousand and sixty-eight over nineteen timed turns. We do not average those. Reported spend was fifty-four baht and thirty-two satang out of fifteen hundred baht, with the duel already inside the Stream B total. For the demo, we announce the prepared scene, show the choice and engine result, show a challenge and reward, and inspect promise memory. Then we restart with Jev disabled; the backup badge tells you a different policy is deciding. Haiku has a separate switch. The older rehearsal does not count as the frozen clean-install walk.
+
+**Evidence:** [Runbook](../runbook.md), [spend](spend-summary.md), [§11](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo), [older rehearsal](../pr-evidence/64-demo-rehearsal/README.md).
+
+## S11 — Human evidence, timeline and limitations
+
+**Visual:** October start, November re-plan, December freeze and due date. Keep early G1 and P5 rows separate; review P5-F02 against frozen setup copy without rewriting its historical finding.
+
+We began in October, cut stretch work in November, and planned a December ninth freeze before submitting on the fifteenth. The three early participant sheets did not establish the G1 hesitation and live-turn requirement. The later P5 crew round used a pinned build and found no release blockers in the paths tested. Its tab-icon finding was fixed. The wording on locked Standard was a separate observation, not proof that a longer mode worked for participants. No consented coded P5 sheet is in this evidence snapshot. The duel also covered only two Greedy seats and no live Sell question; we make no general chat or memory effect claim.
+
+**Evidence:** [Plan](../PLAN.md), [P5](../playtest/p5/results.md), [limitations](final-report.md#part-f--limitations).
+
+## S12 — What is done, what remains and what we learned
+
+**Visual:** Shipped local game and reproducible checks versus unresolved evidence and out-of-scope features.
+
+We delivered a playable local game, watch mode, replay, keyless evaluation and controls that let us turn off either AI service. Public hosting is out of scope. A larger participant cohort and a verified live adversarial speech recording would answer questions that this evidence cannot. Four lessons stand out. Keep legality in the engine. Register a decision rule before looking at the result, so a negative duel tells you what not to claim. Check what indirect outputs tell other players, not just whether an obvious secret is absent. And keep paid calls out of the development loop so anyone can replay the same evidence. Thank you. We welcome your questions.
+
+**Evidence:** [Report conclusion](final-report.md#delivery-honest-demo-and-lessons), [Spec §§8–9](../SPEC-v1.0-PokeMonopoly.md).
