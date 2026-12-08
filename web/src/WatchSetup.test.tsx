@@ -165,13 +165,22 @@ test(
   SLOW_TEST_MS,
 );
 
-test('a class another AI has and a closed mode are greyed with a reason; every personality is open (§3.1)', async () => {
-  const user = open({ storage: memory() });
+test('watch setup starts a Standard game (§1, §3)', async () => {
+  const store = createGameStore();
+  const user = open({ store, storage: memory(), seed: 1 });
   await user.click(button(t('home.watch')));
   const standard = screen.getByRole('button', { name: new RegExp(t('mode.standard')) });
-  expect(standard).toHaveProperty('disabled', true);
-  expect(reasonOf(standard)).toBe(t('mode.standardClosed'));
-  await user.click(screen.getByRole('button', { name: new RegExp(t('mode.quick')) }));
+  expect(standard).toHaveProperty('disabled', false);
+  await user.click(standard);
+  await user.click(button(t('watchSetup.next')));
+  await user.click(button(t('watchOptions.next')));
+  await user.click(button(t('watchReview.start')));
+  expect(store.getSession()?.state.config.lapTarget).toBe(3);
+});
+
+test('a class another AI has is greyed with a reason; every personality is open (§3.1)', async () => {
+  const user = open({ storage: memory() });
+  await toAis(user);
 
   const holder = classOf(1)!;
   const taken = radio(new RegExp(`^${className(holder)}`));

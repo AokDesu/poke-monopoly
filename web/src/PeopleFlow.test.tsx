@@ -49,10 +49,10 @@ const reasonOf = (control: HTMLElement) =>
   document.getElementById(control.getAttribute('aria-describedby') ?? '')?.textContent;
 const playable = classOptions.filter((option) => option.playable);
 
-async function toSeats(user: UserEvent) {
+async function toSeats(user: UserEvent, mode = t('mode.quick')) {
   await user.click(button(t('home.people')));
   expect(heading()).toBe(t('mode.heading'));
-  await user.click(screen.getByRole('button', { name: new RegExp(t('mode.quick')) }));
+  await user.click(screen.getByRole('button', { name: new RegExp(mode) }));
   expect(heading()).toBe(t('people.heading'));
 }
 
@@ -140,10 +140,10 @@ test('names must be present and different, with the reason shown (§3.1)', async
   expect(button(t('people.next'))).toHaveProperty('disabled', false);
 });
 
-test('two people and two AIs: setup, classes one person at a time, the review, and the first pass screen (§3, §4.1)', async () => {
+test('Standard with two people and two AIs: setup, classes, review and first pass screen (§1, §3, §4.1)', async () => {
   const storage = memory();
   const user = open({ seed: 1, storage });
-  await toSeats(user);
+  await toSeats(user, t('mode.standard'));
   await user.click(button(t('people.addSeat')));
   await user.click(button(t('people.addSeat')));
   await rename(user, 0, 'Ton');
@@ -172,6 +172,7 @@ test('two people and two AIs: setup, classes one person at a time, the review, a
   await user.click(button(t('people.classLast')));
 
   expect(heading()).toBe(t('peopleReview.heading'));
+  expect(screen.getByText(t('mode.standard'))).toBeTruthy();
   await user.click(button(t('peopleReview.roll')));
   expect(heading()).toBe(t('firstPlayer.heading'));
   await user.click(button(t('firstPlayer.toBoard')));

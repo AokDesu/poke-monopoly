@@ -58,20 +58,22 @@ test('Deal Cards and promises have no screen yet, so nothing mentions them (#138
   expect(text(buildSteps())).not.toMatch(/deal|promise|trade|truce/i);
 });
 
-test('the starting kit, Start income and Laps are read from the content and the engine', () => {
+test('the starting kit and Start income are read from the content', () => {
   const steps = buildSteps();
-  const { startingKit, startIncome, lapTargets } = content.config;
+  const { startingKit, startIncome } = content.config;
   expect(factsOf(steps, 'coins').map((fact) => fact.value)).toEqual([startingKit.coins]);
   expect(factsOf(steps, 'starters').map((fact) => fact.value)).toEqual([startingKit.starters]);
   expect(factsOf(steps, 'balls').map((fact) => fact.value)).toEqual([startingKit.pokeBalls]);
   expect(factsOf(steps, 'items').map((fact) => fact.value)).toEqual([startingKit.classItems]);
   expect(factsOf(steps, 'income').map((fact) => fact.value)).toEqual([startIncome]);
-  // Only the presets setup offers; Standard stays out until the playtest opens it (§1).
-  const open = Object.entries(GAME_PRESETS).filter(([, mode]) => mode.enabled);
-  expect(factsOf(steps, 'quick').map((fact) => fact.value)).toEqual([lapTargets.quick]);
+});
+
+test('How to play lists both open modes with their Lap targets (§1, §3)', () => {
+  const steps = buildSteps();
   expect(factsOf(steps, 'quick').map((fact) => fact.value)).toEqual([GAME_PRESETS.quick.lapTarget]);
-  expect(factsOf(steps, 'standard')).toEqual([]);
-  expect(open.map(([id]) => id)).toEqual(['quick']);
+  expect(factsOf(steps, 'standard').map((fact) => fact.value)).toEqual([
+    GAME_PRESETS.standard.lapTarget,
+  ]);
 });
 
 test('changing a number in the content changes what the steps show, never the text', () => {

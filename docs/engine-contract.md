@@ -123,7 +123,7 @@ Content names the passive `lap_first_catch_bonus`; the engine gives +1 `classBon
 
 ## C2 presets and placeholder spaces (issue #34)
 
-Spec: §1, §4.1, §10 C2. `GAME_PRESETS` exports `quick` (`lapTarget: 2`, `enabled: true`) and `standard` (`lapTarget: 3`, `enabled: false`); `LAP_TARGETS` derives from it. `enabled` only tells setup which presets to offer: `createGame` still accepts any positive `config.lapTarget`. The sim plays real games at `--lap-target <n>` (default 2, Quick), so `--lap-target 3` runs Standard.
+Spec: §1, §4.1, §10 C2. `GAME_PRESETS` exports `quick` (`lapTarget: 2`, `enabled: true`) and `standard` (`lapTarget: 3`, `enabled: true`); `LAP_TARGETS` derives from it. `enabled` only tells setup which presets to offer: `createGame` still accepts any positive `config.lapTarget`. The sim plays real games at `--lap-target <n>` (default 2, Quick), so `--lap-target 3` runs Standard.
 
 Resolve on an Event (2, 8, 14, 17, 22) space now emits `space_resolved` and draws/resolves a card ([Event contract](#event-draw-and-resolution-issue-162)); this supersedes the C2 `effect: "none_yet"` placeholder. Start and Shop resolutions keep the event without `effect`; Gym squares resolve since #55 S09 ([Gym](#gym-issue-55-s09)). The engine version advances as recorded in [engine/versions.ts](../engine/versions.ts) because accepted commands emit the new field; prior executable versions are rejected by setup/replay. Command-log and RNG versions are unchanged.
 

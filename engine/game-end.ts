@@ -3,13 +3,11 @@ import { closePromisesAtGameEnd } from './promises.ts';
 import { saleBasis } from './selling.ts';
 
 /**
- * Setup presets (§1): Quick 2 Laps is core; Standard 3 Laps stays closed to players until the
- * playtest confirms the session length. `enabled` gates the setup screen only; the engine and
- * sim still run any positive Lap target.
+ * `enabled` controls which presets setup offers; the engine and sim accept any positive Lap target (§1).
  */
 export const GAME_PRESETS = {
   quick: { lapTarget: 2, enabled: true },
-  standard: { lapTarget: 3, enabled: false },
+  standard: { lapTarget: 3, enabled: true },
 } as const;
 
 /** Paid Laps that trigger the Final Table Round for each preset. */

@@ -227,10 +227,10 @@ test('Quick and Standard modes use Lap targets 2 and 3 (§1 delivery scope)', ()
   expect(LAP_TARGETS).toEqual({ quick: 2, standard: 3 });
 });
 
-test('Quick 2 Laps is open; Standard 3 Laps exists but stays closed until playtest (§1)', () => {
+test('Both presets are available to setup (§1, v1.2)', () => {
   expect(GAME_PRESETS).toEqual({
-    quick: { lapTarget: 2, enabled: true },
-    standard: { lapTarget: 3, enabled: false },
+    quick: { lapTarget: LAP_TARGETS.quick, enabled: true },
+    standard: { lapTarget: LAP_TARGETS.standard, enabled: true },
   });
 });
 
