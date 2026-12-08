@@ -10,8 +10,10 @@ This is the interim P5 readout from a **crew playtest**, not a playtest with rea
 
 | Code | Rank | Finding and impact | Disposition |
 | --- | --- | --- | --- |
-| P5-F01 | after-freeze | Opening the built game returns HTTP 404 for `/favicon.ico`. The game itself loads normally. The crew reproduced this on the pinned build and on the then-current default branch. | Non-blocking tab-icon fix; it need not land before the freeze. |
-| P5-F02 | report-only | In New game, the disabled Standard option says “Standard opens after the playtest.” That suggests an unlock the build does not offer. Quick remains playable. | Keep the previously planned Standard wording correction before the freeze; no separate issue or change to mode availability. |
+| P5-F01 | after-freeze | On the pinned build, opening the game returned HTTP 404 for `/favicon.ico`, but the game loaded normally. The crew reproduced this on the then-current default branch. | The [tab-icon fix (#316)](https://github.com/AokDesu/poke-monopoly/pull/316) has since merged. The finding did not require a pre-freeze fix. |
+| P5-F02 | report-only | In New game, the disabled Standard option says “Standard opens after the playtest.” Spec §1 makes the unlock conditional on evidence that the session length is acceptable. This Quick-only run does not supply that evidence. | Record the wording observation. This readout does not change mode availability or set a date for a copy change. |
+
+**After-freeze** means a fix can wait until after the freeze, even if it lands earlier. **Report-only** means the readout records an observation without requiring a fix.
 
 ## What the crew exercised
 
@@ -29,6 +31,11 @@ The crew's aggregate usage report for the one live game recorded:
 | Haiku | 8 | THB 0.0237 |
 | Combined | 36 | THB 0.1019 |
 
-Jev decision time per turn was **p50 384 ms, p95 1,068 ms** over 19 logged turns. This sums the logged Jev decisions per turn, not time spent reading dialogue, waiting for animations, or playing the whole game. Request counts are not counts of applied Jev decisions. The THB 20 daily cap applied to Jev only, and the spend shown here is for this run, not the project total. This readout uses aggregate usage and redacted gameplay observations, not raw log rows.
+Jev decision time per turn was **p50 384 ms, p95 1,068 ms** over 19 logged turns. This sums the logged Jev decisions per turn, not time spent reading dialogue, waiting for animations, or playing the whole game. The three counts measure different things: 28 Jev requests, 29 applied decisions across the Jev and low-confidence backup paths, and 19 turns with logged Jev timing. The THB 20 daily cap applied to Jev only, and the spend shown here is for this run, not the project total. This readout uses aggregate usage and redacted gameplay observations, not raw log rows.
 
 **G1 was not demonstrated.** The crew p95 is below 2 seconds for this one game, but it is not a human-participant latency sample. There were no qualifying participant Sell hesitations on record for this run; G1 requires three distinct participants with qualifying hesitations and real-play p95 at or below 2 seconds. The [G1 protocol](../PROTOCOL.md#9-gate-g1-pass-condition) is separate from P5's qualitative issue readout. No participant game lengths, drop-offs, meaningful-choice counts or answers are available from this run.
+
+## Sources
+
+- **Usage and timing:** `npm run usage`, run on the crew playtest host after the live game on 5 December 2026, against the git-ignored `logs/jev-usage.jsonl` from the pinned build (`d535210`). The figures above were checked against the saved aggregate output. The raw log remains uncommitted.
+- **Gameplay and applied decisions:** the game’s Results screen, applied-decision record and targeted browser checks on the same pinned build. The results above summarize those observations without reproducing raw records.
