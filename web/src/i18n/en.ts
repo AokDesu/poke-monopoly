@@ -375,6 +375,8 @@ export const en = {
   'difficulty.easyHint': 'Picks at random, weighted by how much the AI likes each option.',
   'difficulty.normal': 'Normal',
   'difficulty.normalHint': 'Gets more game information and always picks its top option.',
+  'difficulty.hard': 'Hard',
+  'difficulty.hardHint': 'Plays out possible turns before picking its top option.',
 
   'seat.you': 'You',
 

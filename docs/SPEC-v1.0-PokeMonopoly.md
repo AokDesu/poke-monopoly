@@ -35,6 +35,7 @@ Rights boundary: the assessed build uses original or appropriately licensed name
 | Topic | Previous build | v1.2 | Reason |
 |---|---|---|---|
 | Standard mode | Quick 2 Laps only; Standard waited on session-length evidence | Standard 3 Laps joins Quick in setup | v1.2, owner decision, 8 Dec 2026 |
+| Hard difficulty | Easy and Normal only after G2 | Easy, Normal and Hard in setup; no AI tuning change | v1.2, owner decision, 8 Dec 2026 |
 
 ## 1. Goal, hypotheses and success criteria (Specify)
 
@@ -68,7 +69,7 @@ What must be proven:
 - 6 core classes with passive abilities. Team Rocket and Collector are cut (§10).
 - Content is tiered: core is the starter lines of the 6 classes; the target is 19 base species with evolution lines and Abilities.
 - 3 Ball types, 7 utility items, one board and 6 events. No Market, Buyer or Trend.
-- 4 personality presets. Two difficulty levels, Easy and Normal; gate G2 cut Hard from the UI (§5.6, §10).
+- 4 personality presets. Three difficulty levels: Easy, Normal and Hard (§5.6, §10).
 - Short chat through preset topics, instant-trade Deal Cards, and one promise type (`no_attack`). Pokémon-for-Pokémon deals and typed chat are not in this build.
 - AI opponents speak short English lines: line-bank lines, and table talk and chat replies written by Haiku in the voice of the seat's setup (class, personality, difficulty) and the game's world, with the line bank as fallback (§5.7).
 - Local save, log export, replay, simulation, eval set and user playtest.
@@ -560,7 +561,7 @@ Every level uses the same observation.
 |---|---|
 | Easy | The engine sends immediate effects only; the AI **samples from Jev's `probabilities`** (seeded and logged) |
 | Normal | The engine adds buckets for distance to Start, Laps remaining, sale opportunity and keep value (§5.4); the AI takes the **argmax** |
-| Hard *(cut from the UI by gate G2, §10)* | The engine runs Monte Carlo rollouts from the belief state and sends expected-outcome buckets per option before the argmax. Unknowns are sampled from known information; it never reads the real deck or seed |
+| Hard | The engine runs Monte Carlo rollouts from the belief state and sends expected-outcome buckets per option before the argmax. Unknowns are sampled from known information; it never reads the real deck or seed |
 
 - **Hard rollouts (#61):** the engine (`engine/belief.ts`, `engine/rollout.ts`) takes the deciding seat's own observation and nothing else, so it cannot read the real deck or seed.
   - **Belief:** each sampled world copies everything the seat sees and draws the rest from a seed of its own. An opponent's Poké Balls start at the kit (§4.1) minus one with probability 0.3 per past turn of theirs; its unseen secret items are uniform over utility items; the Event deck is a fresh shuffle. Purchases, catches and other seats' private state are not guessed. The seat's own spent budgets and Rival force are found from its own legal action list. A world that cannot offer exactly that list gives no buckets.
@@ -782,7 +783,7 @@ Each layer covers what the one below misses.
 ### C5 · 30 Nov–9 Dec · M5 "Evidence"
 
 - **Gate G2 (6 Dec):** duel Hard against Normal on paired seeds; the result is due by 6 Dec.
-  - **Decided: two levels, Easy and Normal.** Hard is cut from the UI. The duel did not show that Hard beats Normal (score difference +0.003, 95% interval −0.049 to 0.056), so this is no gain, not low power. The result and its checks are in `docs/experiments/g2-hard-vs-normal.md`.
+  - **Decided: the repository owner reopened Hard on 8 Dec 2026 without changing its tuning.** G2 originally shipped two levels, Easy and Normal. The duel did not show that Hard beats Normal (score difference +0.003, 95% interval −0.049 to 0.056), so this is no gain, not low power. The result and its checks are in `docs/experiments/g2-hard-vs-normal.md`.
 - **Deliverables:**
   - 1,000 policy-only games, 100 Jev-in-the-loop games and the exploit policies.
     - **Decided (proposed by the repository owner on #62, accepted by the stream B owner):** the 792-game G2 duel (2 seats, Greedy, no live Sell question) stands in for the 100 Jev-in-the-loop games. Three- and four-seat and non-Greedy Jev games were not run.
@@ -793,7 +794,7 @@ Each layer covers what the one below misses.
   - Bug fixes from playtest and sim; clean-install check of the frozen build.
 - **Code freeze on Wed 9 Dec.** After it, only a fix for a failing §11 step may change code, and the report says which.
 - **Exit:** complete §8 result tables with n; playtest issues prioritised; the §11 demo runs end-to-end from a clean install on the frozen build.
-- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (ship 2 levels). Not planned: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev-in-the-loop games.
+- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (G2 originally shipped 2 levels; superseded by the 8 Dec owner decision above). Not planned: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev-in-the-loop games.
 
 ### C6 · 10–14 Dec · M6 "Report + demo" (no new features)
 

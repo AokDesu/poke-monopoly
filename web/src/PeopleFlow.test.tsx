@@ -112,8 +112,11 @@ test('seat rows switch between Person and AI, the footer counts them and the rul
   await user.click(
     within(row).getByRole('radio', { name: new RegExp(`^${t('personality.aggressive')}`) }),
   );
+  // The v1.2 owner decision opens Hard for AI seats at mixed tables too (§5.6).
+  await user.click(within(row).getByRole('radio', { name: /^Hard/ }));
   await user.click(within(row).getByRole('button', { name: t('people.changeFor', { n: 2 }) }));
   expect(within(row).getByText(t('personality.aggressive'))).toBeTruthy();
+  expect(within(row).getByText('Hard')).toBeTruthy();
 });
 
 test('the switch works from the keyboard, and one person is told to use New game instead (§3, keyboard)', async () => {

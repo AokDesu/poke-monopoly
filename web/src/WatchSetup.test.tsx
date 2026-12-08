@@ -357,7 +357,7 @@ test('a saved game waiting on Home wins over a stale watch setup (§3.1)', async
 });
 
 test(
-  'the saved game resumes as a watched game with the same seats and settings (§3.1)',
+  'the saved game resumes as a watched game with the same seats and settings (§3.1, v1.2 §5.6)',
   async () => {
     const storage = memory();
     const first = createGameStore();
@@ -365,7 +365,7 @@ test(
     await toAis(user);
     await user.click(radio(/^3 AIs/));
     await user.click(tab(1));
-    await user.click(radio(/^Normal/));
+    await user.click(radio(/^Hard/));
     await user.click(button(t('watchSetup.next')));
     await user.click(radio(/^Talk off/));
     await user.click(radio(/^Instant/));
@@ -375,6 +375,7 @@ test(
       .getSession()!
       .state.config.seats.map((seat) => [seat.seatIndex, seat.classId]);
     const opponents = first.getOpponents();
+    expect(opponents.find((entry) => entry.seatIndex === 1)?.difficulty).toBe('hard');
     expect(JSON.parse(storage.data.get(META_KEY)!)).toMatchObject({
       watch: { talk: false, pace: 'instant' },
       pace: 'instant',
