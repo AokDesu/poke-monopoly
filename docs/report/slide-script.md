@@ -20,9 +20,9 @@ We started with three questions. First, do decisions like keeping or selling, ch
 
 ## S03 — Game loop and shipped scope
 
-**Visual:** Board and hand frame, with catch, keep or sell, battle or evolve, and Social. Confirm the frozen setup before updating the scope matrix.
+**Visual:** Board and hand frame, with catch, keep or sell, battle or evolve, and Social. Confirm the frozen setup and which approved options landed before updating the scope matrix and these notes.
 
-Here is one trip around the board. Catching gets you a Pokémon, not an automatic point. At Start you decide whether to sell for coins now or keep it for its Ability, fights and evolution later. Social play gives players topic buttons, instant trades and a no-attack promise. Local seats share the device, and watch mode has no human seat. In the assembly snapshot, Quick was playable, there were six core classes and four personalities, and setup offered Easy and Normal. Before presenting the frozen build, we'll verify which approved options actually landed. Typed chat and Pokémon-for-Pokémon offers are outside the approved freeze scope.
+Here is one trip around the board. Catching gets you a Pokémon, not an automatic point. At Start you decide whether to sell for coins now or keep it for its Ability, fights and evolution later. Social play gives players topic buttons, instant trades and a no-attack promise. Local seats share the device, and watch mode has no human seat. In the assembly snapshot, Quick was playable, there were six core classes and four personalities, and setup offered Easy and Normal. Typed chat and Pokémon-for-Pokémon offers are outside the approved freeze scope.
 
 **Evidence:** [Spec §1 and §§3–4](../SPEC-v1.0-PokeMonopoly.md), [L4](final-report.md#part-f--limitations).
 
@@ -70,7 +70,7 @@ Our recorded chat set contains forty intent messages and sixteen adversarial ite
 
 **Visual:** Keyless banner, C4 completion and C5 paired matrix. No Jev metrics on this slide.
 
-These games used neither paid service. In the Cycle 4 rerun, six hundred games finished with no illegal actions or invariant failures. Half had Social enabled, and those games committed three hundred and seventy deals. In Cycle 5, we paired a configured strategy against seeded random across two-, three- and four-seat tables. All one thousand and eight measured games finished, giving five hundred and four complete pairs. None of the seven strategies met the plan's dominance rule across every context. Some helped at particular seat counts, and the intervals are wide. This tests the rules and policies we wrote; it tells us nothing about Jev understanding a relationship.
+These games used neither paid service. In the Cycle 4 rerun, six hundred games finished with no illegal actions or invariant failures. Half had Social enabled, and those games committed three hundred and seventy deals. In Cycle 5, we paired a configured strategy against seeded random across two-, three- and four-seat tables. All one thousand and eight measured games finished, giving five hundred and four complete pairs. None of the seven strategies met the plan's dominance rule across every context. Only one strategy at one seat count, using Abilities immediately with two seats, had an interval above zero. The other twenty intervals include zero, and they are wide. This tests the rules and policies we wrote; it tells us nothing about Jev understanding a relationship.
 
 **Evidence:** [C4 rerun](../c4-300-game-rerun-2-report.md), [C5 Critic](../experiments/c5-policy-results.md).
 

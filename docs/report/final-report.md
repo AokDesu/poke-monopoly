@@ -40,14 +40,14 @@ The deduplicated reported spend is THB 54.32 of THB 1,500 (3.62%). Haiku account
 
 ### A5. AI turn p95 is at most two seconds in the measured samples
 
-| Sample | AI turn p95 | What was measured |
-| --- | ---: | --- |
-| G2 Normal | 550 ms | 792-game live duel; see Part D for difficulty and decision coverage |
-| G2 Hard | 1,079 ms | Same duel, Hard turns only |
-| P5 crew | 1,068 ms | 19 timed turns in one live crew game |
-| G1 team | 1,055 ms | Seven timed turns in one early team game, Strategy and Encounter only |
+| Sample | AI turn p50 | AI turn p95 | What was measured |
+| --- | ---: | ---: | --- |
+| G2 Normal | 267 ms | 550 ms | 792-game live duel; see Part D for difficulty and decision coverage |
+| G2 Hard | 521 ms | 1,079 ms | Same duel, Hard turns only |
+| P5 crew | 384 ms | 1,068 ms | 19 timed turns in one live crew game |
+| G1 team | 329 ms | 1,055 ms | Seven timed turns in one early team game, Strategy and Encounter only |
 
-These are separate measurements, not a pooled p95 or a participant gate result. The request-level spike is different again: it used constructed state and timed requests rather than entire AI turns. Sources: [G2 run](../experiments/g2-hard-vs-normal.md), [P5 usage](../playtest/p5/results.md#live-usage-and-g1), [G1 timing](../playtest/g1/ai-latency.md) and [Jev spike](../jev-spike-report.md).
+These are separate measurements, not pooled percentiles or a participant gate result. The request-level spike is different again: it used constructed state and timed requests rather than entire AI turns. Sources: [G2 run](../experiments/g2-hard-vs-normal.md), [P5 usage](../playtest/p5/results.md#live-usage-and-g1), [G1 timing](../playtest/g1/ai-latency.md) and [Jev spike](../jev-spike-report.md).
 
 ### A6. Players can recognise a rival's personality
 
@@ -65,6 +65,8 @@ The Jev recordings include four-personality comparisons with the board held fixe
 
 Engine invariants check resource conservation, turn and lap boundaries, option legality and state consistency. Property tests exercise sequences of legal actions. Replay tests verify that a stored action sequence preserves random outcomes rather than rolling them again. The [engine registry](../../engine/invariants.ts) includes atomic deals and promise settlement on the correct own-turn boundary. Both were active in the C4 rerun; the earlier C5 evidence did not exercise the Deal Card checker. The [CI workflow](../../.github/workflows/ci.yml) specifies the test and simulation gate; a green run applies to the build it checked.
 
+**Result on `44b02db`:** the [C4 second rerun](../c4-300-game-rerun-2-report.md) recorded 3,996/3,996 tests passing in 183 files, and CI was [green on the same commit](https://github.com/AokDesu/poke-monopoly/actions/runs/45787121002/job/139796599123) ([engine triage](../release/engine-triage.md)). This does not cover later builds.
+
 ### B2. Eval set: how do recorded model answers compare with acceptable answers?
 
 The [offline evaluation](../../eval/README.md) scores recorded answers against scenario-specific acceptable sets, then replays orchestrator actions to check a different property: legality. The method includes decision fixtures, bilingual intent messages and adversarial items. Part D gives the denominators and confidence buckets. The speech screen tests establish behaviour on the committed strings, not a live Haiku pass for the speech evidence requested in §8.
@@ -81,7 +83,7 @@ The [protocol](../playtest/PROTOCOL.md) collects facilitator observations and fo
 
 Policy-only results show how the engine, its checkers and configured policies behave on specified seeds. No Jev call took place. These runs support engine integrity and limited balance observations; they do not show that a model understands relationships, negotiation or personality.
 
-The [C4 second rerun](../c4-300-game-rerun-2-report.md#scope-and-reproducibility) used build `44b02db`, `npm run sim` and the same Quick evaluation seeds at two, three and four seats. The Social-on and Social-off sets each finished 300/300 games, with zero illegal applied actions, invariant failures or aborts. The Social set committed 370 deals. All 26 checks, including deal atomicity and correct promise settlement, were active. This supersedes the pre-Social C4 baseline for those claims.
+The [C4 second rerun](../c4-300-game-rerun-2-report.md#scope-and-reproducibility) used build `44b02db`, `npm run sim` and the same Quick evaluation seeds at two, three and four seats. The Social-on and Social-off sets each finished 300/300 games, with zero illegal applied actions, invariant failures or aborts. The Social set committed 370 deals. Games ending in a tie numbered 2 of 300 with Social off and 4 of 300 with it on. All 26 checks, including deal atomicity and correct promise settlement, were active. This supersedes the pre-Social C4 baseline for those claims.
 
 The [C5 experiment](../experiments/c5-policy-results.md#run-record) ran `npm run experiment` on `5b96619`, using the engine and policy base at `1456099`. All 1,008 held-out game rows finished and replayed, with zero illegal applied actions or active invariant failures, forming 504 complete pairs with no missing pairs. The seven policies each played 24 pairs per seat count against seeded random. One solo winner earns 1 win credit; each of k co-winners earns 1/k.
 
@@ -96,6 +98,28 @@ The [C5 experiment](../experiments/c5-policy-results.md#run-record) ran `npm run
 | Never negotiate | −8.33 [−29.17, +12.50] | −4.17 [−20.83, +12.50] | +12.50 [0.00, +25.00] |
 
 The table reports treatment minus control in percentage points and paired bootstrap intervals. The plan identified zero dominance candidates; a gain in one context is not universal dominance. Pair counts are small, some opportunities were rare, the Deal Card checker was pending on that revision, and a prior accidental test run opened the sell-all seed range. Its rows were discarded unread; no policy changed because of it. The [source tables](../experiments/c5-policy-results.md#paired-win-credit-and-ties) retain standardized effects, tie rates and the seed-use qualifications.
+
+Game tie rates (any co-winners) across the 42 C5 cells of 24 games ranged from 0% to 8.33%; the [win-credit table](../experiments/c5-policy-results.md#paired-win-credit-and-ties) lists each.
+
+Hostile-item uses over legal opportunities, summed here over personality and Lap from the [source table](../experiments/c5-policy-results.md#hostile-items-and-promises), which keeps that breakdown:
+
+| Arm | 2 seats | 3 seats | 4 seats |
+| --- | --- | --- | --- |
+| Control | 183/956 | 272/1422 | 365/2044 |
+| Treatment | 155/1003 | 250/1460 | 312/2090 |
+
+Promises across all seats in the C5 Social-window games:
+
+| Seats · arm | Offered | Accepted | Rejected | Broken | Kept with chance | Kept without chance | Closed at game end | Breach opportunity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 · control | 35 | 19 | 16 | 7 | 3 | 8 | 1 | 4 |
+| 2 · treatment | 15 | 0 | 15 | 0 | 0 | 0 | 0 | 0 |
+| 3 · control | 32 | 19 | 13 | 4 | 4 | 9 | 2 | 5 |
+| 3 · treatment | 18 | 4 | 14 | 1 | 0 | 2 | 1 | 1 |
+| 4 · control | 28 | 11 | 17 | 4 | 0 | 6 | 1 | 0 |
+| 4 · treatment | 21 | 7 | 14 | 3 | 0 | 3 | 1 | 0 |
+
+The engine recorded a breach opportunity for only 10 of 60 accepted promises. That counter covers public hostile items and hostile Abilities, not PvP declarations, which can also break a promise. On this evidence most accepted promises had no counted chance to be broken.
 
 ## Part D — Jev results
 
@@ -151,7 +175,21 @@ See the [all-host reconciliation](spend-summary.md): G2's THB 51.09 is already i
 
 ### E2. Playtest: distinct populations and builds
 
-**G1 participant sheets (n = 3):** [Stream A sheet](../playtest/g1/session-sheet-A.csv) and [Stream B sheet](../playtest/g1/session-sheet-B.csv). The early builds differed and the Stream B sessions had Jev off. None records a qualifying observed Sell hesitation. The separate G1 team latency sample in A5 is not a participant timing sample. G1 was not demonstrated.
+**G1 participant sheets (n = 3):** [Stream A sheet](../playtest/g1/session-sheet-A.csv) and [Stream B sheet](../playtest/g1/session-sheet-B.csv). The early builds differed. The Stream B sessions had Jev off; for G1-A01, Jev off was assumed, not observed.
+
+| Record | G1-A01 | G1-B01 | G1-B02 |
+| --- | --- | --- | --- |
+| Build | `32307d7` | `08288ff` | `08288ff` |
+| Game length | not recorded | 10 min | 7 min |
+| Drop-off | not recorded | none | none |
+| Meaningful choices | not recorded | 13 | 12 |
+| Observed hesitations | not recorded | 0 | not recorded |
+| Hesitated over keep or sell? | yes (Eevee's evolution) | no | yes (no detail) |
+| Could tell the rival's personality? | no (too fast to follow) | no (no interaction) | no (no interaction) |
+| Did conversation change the game? | no chat in build | no | no |
+| When was it boring? | AI turn text too fast | none | none |
+
+Two of three participants said they hesitated over keep or sell. A self-report does not count for G1, and none of the sheets records a qualifying observed Sell hesitation. The separate G1 team latency sample in A5 is not a participant timing sample. G1 was not demonstrated.
 
 **P5 crew (pinned build `d535210`):** [one live Quick game, one separate backup-only watch game and targeted offline checks](../playtest/p5/results.md). It found no release blockers in those paths. P5-F01, a missing tab icon, has since been fixed. P5-F02 records that disabled Standard copy implied a later unlock; a Quick-only run did not establish Standard session length. The run exercised confirmed trades, save recovery and a first multiplayer handoff, not a full pass-the-device match.
 
@@ -179,6 +217,6 @@ Sources: [engine triage](../release/engine-triage.md), [C5 policy](../experiment
 
 The project began on 5 October. The 23 November re-plan cut stretch classes, a chat rework and extra Jev games. It scheduled the code freeze for 9 December, the report and demo for 10–14 December, and submission for 15 December. Those are milestones, not proof the freeze or walkthrough ran. The clean-install frozen-build rehearsal remains separate from the earlier rehearsal cited above.
 
-The [§11 demo](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo) follows eight steps: (1) set up rivals, (2) load and announce a prepared scene with two legal options, (3) show the demo-only choice panel with a live Jev answer if available and the engine-applied result, (4) show challenge and response, (5) take a battle reward and inspect evolution, (6) show promise memory without claiming a causal negotiation effect, (7) restart with the Jev switch off and show continued play with the backup badge, and (8) cite separate policy and Jev results with their limits. If the provider is not available, the demo says backup and shows no fabricated probabilities. The Haiku switch is independent and leaves the line bank available.
+The [§11 demo](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo) follows eight steps: (1) set up rivals, (2) load and announce a prepared scene with two legal options, (3) show the demo-only choice panel with a live Jev answer if available and the engine-applied result, (4) show challenge and response, (5) take a battle reward and inspect evolution, (6) show promise memory without claiming a causal negotiation effect, (7) restart with the Jev switch off and show continued play with the backup badge, and (8) show the committed policy and Jev results tables with their limits, beside the three commands `npm run sim -- --games 100 --seed <n>`, `npm run eval:jev -- --offline` and `npm run usage`. If the provider is not available, the demo says backup and shows no fabricated probabilities. The Haiku switch is independent and leaves the line bank available.
 
 Four lessons follow. First, an engine-enforced legal option set is more dependable than asking a model to obey every rule in prose. Second, preregistration makes a negative result actionable: G2 does not justify stronger-opponent claims. Third, recovery and privacy require checking what the player can infer from secondary outputs, not just removing secret fields from requests. Finally, keeping live keys out of agent worktrees makes the repeatable offline checks cheap; logged spend remains attributable to the live runs that used it.
