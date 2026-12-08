@@ -379,9 +379,9 @@ export const formatReport = (report: Report): string => {
     '',
     `**What this supports.** ${
       smallGroups.length
-        ? `The ${smallGroups.map(([name]) => name).join('; ')} row${smallGroups.length > 1 ? 's have' : ' has'} fewer than ${MIN_N} scenarios, so no claim is made about ${smallGroups.length > 1 ? 'them' : 'it'}. `
+        ? `These rows have fewer than ${MIN_N} scenarios, so no claim is made about them: ${smallGroups.map(([name]) => `"${name}"`).join(', ')}. `
         : ''
-    }The table counts how often the four recorded answers differ on the same state. It does not show an effect size for personality and does not show that Jev plays a personality: the acceptable sets are judgements, each state was recorded once, and the control count is the only gauge of how much answers move with no designed reason. Chat, memory and personality swap are not covered here.`,
+    }A row with ${MIN_N} or more scenarios has reached a floor for reading its counts and is not shown to be big enough: ${MIN_N} is a minimum for saying anything, not a sufficiency claim, and the four answers to one state are not independent. The table counts how often the four recorded answers differ on the same state. It does not show an effect size for personality and does not show that Jev plays a personality: the acceptable sets are judgements, each state was recorded once, and the control count is the only gauge of how much answers move with no designed reason. Chat, memory and personality swap are not covered here.`,
     '',
   ].join('\n');
 };
