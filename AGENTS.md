@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Poke Monopoly: single-player web board game against AI opponents. The specification is `docs/SPEC-v1.0-PokeMonopoly.md`; §7 is the development harness. Tools and the PR workflow: [docs/team-setup.md](docs/team-setup.md).
+Running the server, the kill switches, spend and key handling: [docs/runbook.md](docs/runbook.md).
 
 ## House rules (spec §7)
 
