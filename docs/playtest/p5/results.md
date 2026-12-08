@@ -19,7 +19,7 @@ This is the interim P5 readout from a **crew playtest**, not a playtest with rea
 
 - **Live Quick game (n = 1):** first-player rolls, movement and rerolls, Wild catches, a Shop purchase, Events, Gym, Start and Results. The Cautious rival won with 87 coins; the other two seats ended with 56 and 44. The applied-decision record showed 17 Jev decisions and 12 low-confidence backup decisions. Haiku-written text appeared in Game record; the Social reply used the line bank instead. No spoken audio was expected.
 - **Deals and recovery:** Sticky Web and five coins changed hands only after confirmation; the last-Pokémon guard blocked an ineligible trade. The finished save reopened offline to the same standings. A separate backup-only watched game (n = 1) reached Results with 49 backup decisions and no Jev decisions.
-- **Targeted offline checks:** the crew resolved a forced PvP battle, confirmed an evolution and checked broken-promise memory. The first local multiplayer handoff hid private cards until the receiving seat continued; the crew did not play a full local multiplayer game. The gallery checks covered a no-Ball release, zero-coin Shop exit, full item capacity, Rescue Starter, trade counters and refusals. Rent, bankruptcy and jail are not rules in this build.
+- **Targeted offline checks:** the crew resolved a forced PvP battle, confirmed an evolution and checked broken-promise memory. The first local multiplayer handoff hid private cards until the receiving seat continued; the crew did not play a full local multiplayer game. The gallery checks covered a no-Ball release, zero-coin Shop exit, full item capacity, Rescue Starter, trade counters and refusals.
 
 ## Live usage and G1
 

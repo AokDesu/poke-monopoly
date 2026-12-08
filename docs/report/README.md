@@ -238,7 +238,7 @@ Owner: C (AokDesu). Gate: report issues and findings from a playtest, with no ar
 |---|---|---|---|
 |The participant protocol stores no personal data|`docs/playtest/PROTOCOL.md`|have|A method, not proof that participant sessions ran. Participants appear as codes only.|
 |Gate G1 (a gate of cycle 2) has a verdict|`docs/release/engine-triage.md`, ET-07; `docs/playtest/g1/ai-latency.md`|pending|`docs/playtest/g1/G1-report.md` does not exist. See [L1](#part-f-limitations).|
-|Cycle 5 findings, issues prioritised|[P5 crew results](../playtest/p5/results.md#ranked-findings); epic [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|have, interim|Two non-blocking findings from crew testing; no human-participant sessions reported.|
+|Cycle 5 findings, issues prioritised|[P5 crew results](../playtest/p5/results.md#ranked-findings); epic [#63](https://github.com/AokDesu/poke-monopoly/issues/63)|have, provisional|Two non-blocking findings from crew testing; no human-participant sessions reported.|
 
 ## Part C: policy-only results
 
@@ -298,6 +298,7 @@ These are neither policy-only nor Jev-only, so they have their own tables. Spend
 |---|---|---|---|
 |Game length, drop-off, meaningful choices, hesitation counts and the four answers, per participant code. `P5` game length starts at "Go to the board", `G1` at the first-player roll, so the two are not comparable: quote them apart, never pooled (`docs/playtest/p5/README.md`)|`docs/playtest/p5/session-sheet-<host>.csv`|Facilitators, following `docs/playtest/PROTOCOL.md`|pending|
 |The pinned build used for the crew playtest|[P5 build record](../playtest/p5/README.md#build-record)|The build check and crew playtest|have|
+|The build each participant session ran on|The `build_commit` field in the P5 session sheets|Facilitators, following `docs/playtest/PROTOCOL.md`|pending|
 |Gate G1 sheets and latency|`docs/playtest/g1/`|The G1 round|have, with no verdict ([L1](#part-f-limitations))|
 
 ## Part F: limitations
