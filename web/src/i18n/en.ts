@@ -275,7 +275,7 @@ export const en = {
   'mode.quickHint': 'A short game, good for your first time.',
   'mode.standard': 'Standard',
   'mode.standardHint': 'A longer game with more time to collect Pokémon and coins.',
-  'mode.standardClosed': 'Standard opens after the playtest.',
+  'mode.standardClosed': 'Standard is not in this build.',
 
   'class.heading': 'Choose your class',
   'class.body':

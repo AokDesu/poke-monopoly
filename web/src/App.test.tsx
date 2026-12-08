@@ -102,6 +102,8 @@ test('Standard is visible but greyed with its reason; Play and Results wait for 
   expect(standard).toHaveProperty('disabled', true);
   const reason = document.getElementById(standard.getAttribute('aria-describedby')!);
   expect(reason?.textContent).toBe(t('mode.standardClosed'));
+  // Spec §1: Standard stays closed in this build; the line must not promise a date or an unlock.
+  expect(reason?.textContent).toBe('Standard is not in this build.');
   expect(expectDisabledExplained()).toBe(1);
 });
 
