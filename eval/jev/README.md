@@ -8,7 +8,7 @@ Spec §8 asks for at least 60 decision scenarios, 15 per personality, each with 
 npm run eval:jev -- --offline   # replays every fixture: no key, no network
 ```
 
-The report counts the scenarios per personality, and splits recorded fixtures from synthetic ones (see below). 136 scenarios: 104 recorded and 32 synthetic. The recorded ones are the 20 Deal Card scenarios (below), the 68 Strategy, Encounter and Sell scenarios (including the three last-Sell Gym twins) and the 16 promise response scenarios (below); the 32 battle decision scenarios (below) are synthetic placeholders until the captain records them; see the results.
+The report counts the scenarios per personality, and splits recorded fixtures from synthetic ones (see below). 136 scenarios, all 136 recorded and 0 synthetic (the 104 non-battle ones are the 20 Deal Card scenarios, the 68 Strategy, Encounter and Sell scenarios including the three last-Sell Gym twins, and the 16 promise response scenarios; the 32 battle decision scenarios were recorded on 2026-11-25, see below); see the results.
 
 ## The scenarios
 
@@ -70,7 +70,7 @@ Within a table the four personalities share the exact table state, so a pair dif
 | `reward-pvp-won`           | `reward`         | coins, or evolve its Charmander or one of three Eevee branches |
 | `reward-gym-won`           | `reward`         | coins from the bank, or evolve its Charmander                  |
 
-The acceptable sets are judgements from `content/personalities/<id>.json` with a `reason` that cites the weights (a test checks the cited values). The personalities differ in six of the eight tables (Aggressive takes an even or underdog PvP fight, spends Blaze and takes the evolution; Cautious and Greedy decline, may keep their Abilities and take coins); the favoured PvP table and the Pickpocket table are the controls where all four give the same answer. The fallback policy's own answer is a cross-check: a test requires it to be an acceptable answer for every scenario. The fixtures are synthetic placeholders (`synthetic: true`, a seeded stand-in answer): they prove the harness, count in the scenario totals and are left out of accuracy until recorded.
+The acceptable sets are judgements from `content/personalities/<id>.json` with a `reason` that cites the weights (a test checks the cited values). The personalities differ in six of the eight tables (Aggressive takes an even or underdog PvP fight, spends Blaze and takes the evolution; Cautious and Greedy decline, may keep their Abilities and take coins); the favoured PvP table and the Pickpocket table are the controls where all four give the same answer. The fallback policy's own answer is a cross-check: a test requires it to be an acceptable answer for every scenario. The fixtures were synthetic placeholders when first written (`synthetic: true`, a seeded stand-in answer) and were recorded on 2026-11-25; none is synthetic now (see "Synthetic placeholders" below for what a placeholder is).
 
 ## Results of the recording
 
@@ -155,7 +155,7 @@ Scores of the 20 deal rows (Jev's answer against the acceptable set), after the 
 | Opportunist |        5 |                                            3/5 |
 | All         |       20 |                                    15/20 (75%) |
 
-The whole offline set now scores 123/136 rows (90.4%), all 104 fixtures recorded, 0 synthetic; mean confidence correct 0.657 (n=68), incorrect 0.400 (n=12); `illegalAppliedActionCount` 0; `low_confidence` fallbacks 34 of 104. Earlier totals: 120/128 (93.8%) with the 8 Repel rows synthetic and left out, 124/136 (91.2%) with the first Repel recordings, 108/116 (93.1%) before the deal scenarios. The 12 non-Repel deal rows are 12/12 against their sets; the 8 Repel rows are 3/8. These are small counts and the acceptable sets are judgements.
+The whole offline set now scores 154/168 rows (91.7%) over 136 fixtures, all recorded, 0 synthetic (`npm run eval:jev -- --offline`, 2026-12-08); mean confidence correct 0.678 (n=99), incorrect 0.379 (n=13); `illegalAppliedActionCount` 0; `low_confidence` fallbacks 43 of 136 replays. Earlier totals: 123/136 rows (90.4%) at the previous update, 120/128 (93.8%) with the 8 Repel rows synthetic and left out, 124/136 (91.2%) with the first Repel recordings, 108/116 (93.1%) before the deal scenarios. The 12 non-Repel deal rows are 12/12 against their sets; the 8 Repel rows are 3/8. These are small counts and the acceptable sets are judgements.
 
 Five Jev answers are outside their set in the 2026-11-21 Repel recording. All five were below the confidence floor, so the fallback policy chose the applied action, and each applied action is in its set (illegalAppliedActionCount 0). They are findings, not changes to a set:
 
