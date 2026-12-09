@@ -38,9 +38,13 @@ function expectDisabledExplained() {
   return disabled.length;
 }
 
-async function walkToReview(click: (element: HTMLElement) => Promise<void>, classId: RegExp) {
+async function walkToReview(
+  click: (element: HTMLElement) => Promise<void>,
+  classId: RegExp,
+  mode = t('mode.quick'),
+) {
   await click(button(t('home.newGame')));
-  await click(screen.getByRole('button', { name: new RegExp(t('mode.quick')) }));
+  await click(screen.getByRole('button', { name: new RegExp(mode) }));
   await click(radio(classId));
   await click(button(t('nav.next')));
   await click(button(t('opponents.next')));
@@ -62,10 +66,11 @@ test(
   SLOW_TEST_MS,
 );
 
-test('Random All reaches a started game in 2 clicks (§3)', async () => {
+test('Random All can pick Standard and reach a started game in 2 clicks (§1, §3)', async () => {
   const { click, clicks } = setup({ seed: 1, random: () => 0.5 });
   await click(button(t('home.randomAll')));
   expect(heading().textContent).toBe(t('review.heading'));
+  expect(screen.getByText(t('mode.standard'))).toBeTruthy();
   await click(button(t('review.roll')));
   expect(screen.getByRole('button', { name: t('firstPlayer.toBoard') })).toBeTruthy();
   expect(clicks()).toBe(2);
@@ -91,18 +96,16 @@ test('?seed=7 gives the same first-player result every time, tie included (§3)'
   expect(await play()).toEqual(first);
 });
 
-test('Standard is visible but greyed with its reason; Play and Results wait for a game', async () => {
-  const { click } = setup();
-  // Before any game exists there is no way to Play or Results (captain's note, round 2).
+test('Play and Results wait for a game (round 2 owner decision)', () => {
+  setup();
   expect(screen.queryByRole('button', { name: t('nav.play') })).toBeNull();
   expect(screen.queryByRole('button', { name: t('nav.results') })).toBeNull();
+});
 
-  await click(button(t('home.newGame')));
-  const standard = screen.getByRole('button', { name: new RegExp(t('mode.standard')) });
-  expect(standard).toHaveProperty('disabled', true);
-  const reason = document.getElementById(standard.getAttribute('aria-describedby')!);
-  expect(reason?.textContent).toBe(t('mode.standardClosed'));
-  expect(expectDisabledExplained()).toBe(1);
+test('solo setup carries Standard from the mode choice to review (§1, §3)', async () => {
+  const { click } = setup();
+  await walkToReview(click, /^Researcher/, t('mode.standard'));
+  expect(screen.getByText(t('mode.standard'))).toBeTruthy();
 });
 
 test('a rival cannot take a class another player has, and says why (§3)', async () => {
