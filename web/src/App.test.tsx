@@ -66,6 +66,19 @@ test(
   SLOW_TEST_MS,
 );
 
+test('a solo rival can use Hard from its editor through review (spec v1.2, §5.6)', async () => {
+  const { click } = setup();
+  await toRivals(click);
+  await click(radio(/^Hard/));
+  await click(button(t('opponents.next')));
+  const seatList = screen.getByRole('heading', { name: t('review.seats') }).nextElementSibling!;
+  expect(
+    within(seatList as HTMLElement)
+      .getByText(/AI rival · seat 1/)
+      .closest('li')?.textContent,
+  ).toMatch(/Greedy.*Hard/);
+});
+
 test('Random All can pick Standard and reach a started game in 2 clicks (§1, §3)', async () => {
   const { click, clicks } = setup({ seed: 1, random: () => 0.5 });
   await click(button(t('home.randomAll')));

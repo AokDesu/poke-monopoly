@@ -119,12 +119,17 @@ describe('Random All (§3)', () => {
           expect(
             PERSONALITIES.some((entry) => entry.enabled && entry.id === opponent.personality),
           ).toBe(true);
-          expect(['easy', 'normal']).toContain(opponent.difficulty);
+          expect(['easy', 'normal', 'hard']).toContain(opponent.difficulty);
         }
       }
     }
     // The spread reaches every personality, not only Greedy.
     expect([...picked].sort()).toEqual(['aggressive', 'cautious', 'greedy', 'opportunist']);
+  });
+
+  test('can pick Hard as an open difficulty (spec v1.2, §5.6)', () => {
+    const setup = randomSetup(classOptions, ['quick'], () => 0.9, 1)!;
+    expect(setup.opponents[0]?.difficulty).toBe('hard');
   });
 
   test('without a requested count, picks one to three rivals at random', () => {

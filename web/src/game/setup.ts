@@ -16,8 +16,7 @@ export const PERSONALITIES = [
 ] as const;
 export type PersonalityId = (typeof PERSONALITIES)[number]['id'];
 
-/** Spec §1, §5.6, §10: gate G2 cut Hard, so setup offers Easy and Normal only. */
-export const DIFFICULTIES = ['easy', 'normal'] as const;
+export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
 export type DifficultyId = (typeof DIFFICULTIES)[number];
 
 /** A class as setup offers it. `playable` is false until the engine implements its passive and the browser supports the class. */

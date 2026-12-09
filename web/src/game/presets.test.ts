@@ -86,6 +86,15 @@ test('Three rivals, random keeps three AIs (§3)', () => {
   }
 });
 
+test('a fixed preset can specify Hard (spec v1.2, §5.6)', () => {
+  const preset: SetupPreset = {
+    ...sample,
+    rivals: [{ ...sample.rivals[0]!, difficulty: 'hard' }, sample.rivals[1]!],
+  };
+  const applied = applyPreset(preset, classOptions, OPEN, seeded(1));
+  expect(applied.ok && applied.setup.opponents[0]?.difficulty).toBe('hard');
+});
+
 const problems: {
   name: string;
   preset: SetupPreset;
@@ -139,13 +148,13 @@ const problems: {
     expected: { kind: 'personality', personality: 'reckless' },
   },
   {
-    name: 'a difficulty that is closed',
+    name: 'an unrecognized difficulty',
     preset: {
       ...sample,
-      rivals: [{ ...sample.rivals[0]!, difficulty: 'hard' as never }, sample.rivals[1]!],
+      rivals: [{ ...sample.rivals[0]!, difficulty: 'expert' as never }, sample.rivals[1]!],
     },
     classes: classOptions,
-    expected: { kind: 'difficulty', difficulty: 'hard' },
+    expected: { kind: 'difficulty', difficulty: 'expert' },
   },
   {
     name: 'a closed mode',
