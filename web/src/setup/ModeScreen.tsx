@@ -6,10 +6,9 @@ import { ChoiceButton } from '../ui/Choice.tsx';
 import { Screen } from '../ui/Screen.tsx';
 import { SetupProgress } from './SetupProgress.tsx';
 
-// Only a closed mode has a reason; GAME_PRESETS marks Standard closed until the playtest (§1).
-const MODE_TEXT: Record<ModeId, { name: MessageKey; hint: MessageKey; closed?: MessageKey }> = {
+const MODE_TEXT: Record<ModeId, { name: MessageKey; hint: MessageKey }> = {
   quick: { name: 'mode.quick', hint: 'mode.quickHint' },
-  standard: { name: 'mode.standard', hint: 'mode.standardHint', closed: 'mode.standardClosed' },
+  standard: { name: 'mode.standard', hint: 'mode.standardHint' },
 };
 
 interface ModeScreenProps {
@@ -21,7 +20,7 @@ interface ModeScreenProps {
 
 /** Quick or Standard (spec §1, §4.1): the engine's presets say which are open and how long. */
 export function ModeScreen({ onChoose, onBack, flow }: ModeScreenProps) {
-  const modes = Object.keys(MODES) as ModeId[];
+  const modes = (Object.keys(MODES) as ModeId[]).filter((mode) => MODES[mode].enabled);
   return (
     <Screen
       before={
@@ -53,7 +52,6 @@ export function ModeScreen({ onChoose, onBack, flow }: ModeScreenProps) {
               }
               title={t(MODE_TEXT[mode].name)}
               description={t(MODE_TEXT[mode].hint)}
-              disabledReason={MODES[mode].enabled ? undefined : t(MODE_TEXT[mode].closed!)}
               onClick={() => onChoose(mode)}
             />
           </li>

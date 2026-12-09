@@ -20,7 +20,7 @@ Rights boundary: the assessed build uses original or appropriately licensed name
 | Development method | Not specified | AGENTS.md + skills/ + CI for the team and coding agents | "Decide it once, in a file" |
 | Unspecified cases | Scattered through the text | "Decisions you never made" table (§3.1) | Unspecified behaviour means the AI decides for you |
 | Plan | 12 weekly rows | 6 cycles × 2 weeks with dated milestones, exit criteria and cut lists | Checkable, and decisions land on time |
-| Game rules and content | §4–§8 | Unchanged; condensed in §4 and Appendix A, except content is now tiered core/target and Standard 3 Laps opens after playtest | Keeps the agreed rules; the two exceptions align with the proposal |
+| Game rules and content | §4–§8 | Unchanged; condensed in §4 and Appendix A, except content is now tiered core/target and Standard 3 Laps is a second setup preset (§1) | Keeps the agreed rules; see the v1.2 owner decision below for when Standard opens |
 
 **Changes in v1.1 (15 Nov 2026)**
 
@@ -29,6 +29,13 @@ Rights boundary: the assessed build uses original or appropriately licensed name
 | Watch mode | One human against 1–3 AIs only | The player may instead set up 2–4 AIs and watch them play each other | Owner request, 15 Nov 2026 |
 | AI speech | Line bank only | Table talk and chat replies are written by Haiku in the seat's voice; the line bank stays as the fallback and Jev still generates no text | Owner request, 15 Nov 2026 |
 | Local multiplayer | One human against 1–3 AIs only; multiplayer out of scope | 2–4 fixed seats on one computer, each human or AI with at least one human (watch mode is separate); humans chat and offer promises only to AI opponents (#255); online multiplayer stays out of scope | Owner decision, 19 Nov 2026 |
+
+**Changes in v1.2**
+
+| Topic | Previous build | v1.2 | Reason |
+|---|---|---|---|
+| Standard mode | Quick 2 Laps only; Standard waited on session-length evidence | Standard 3 Laps joins Quick in setup | v1.2, owner decision, 8 Dec 2026 |
+| Hard difficulty | Easy and Normal only after G2 | Easy, Normal and Hard in setup; no AI tuning change | v1.2, owner decision, 8 Dec 2026 |
 
 ## 1. Goal, hypotheses and success criteria (Specify)
 
@@ -58,12 +65,12 @@ What must be proven:
 
 ### Delivery scope
 
-- Local play has 2–4 seats in total, with any mix of human and AI seats and at least one human. Watch mode has 2–4 AIs and no human seat. Quick 2 Laps is core; Standard 3 Laps opens once playtest confirms the session length is acceptable.
+- Local play has 2–4 seats in total, with any mix of human and AI seats and at least one human. Watch mode has 2–4 AIs and no human seat. Setup offers Quick 2 Laps and Standard 3 Laps in solo, local multiplayer and watch mode. Random All can pick either.
 - 6 core classes with passive abilities. Team Rocket and Collector are cut (§10).
 - Content is tiered: core is the starter lines of the 6 classes; the target is 19 base species with evolution lines and Abilities.
 - 3 Ball types, 7 utility items, one board and 6 events. No Market, Buyer or Trend.
-- 4 personality presets. Two difficulty levels, Easy and Normal; gate G2 cut Hard from the UI (§5.6, §10).
-- Short chat, instant-trade Deal Cards, and one promise type (`no_attack`).
+- 4 personality presets. Three difficulty levels: Easy, Normal and Hard (§5.6, §10).
+- Short chat through preset topics, instant-trade Deal Cards, and one promise type (`no_attack`). Pokémon-for-Pokémon deals and typed chat are not in this build.
 - AI opponents speak short English lines: line-bank lines, and table talk and chat replies written by Haiku in the voice of the seat's setup (class, personality, difficulty) and the game's world, with the line bank as fallback (§5.7).
 - Local save, log export, replay, simulation, eval set and user playtest.
 - **Out of scope:** online multiplayer, accounts, voice (spoken audio; written AI speech is in scope), campaign, a full battle system, database deployment and public hosting.
@@ -185,7 +192,7 @@ Wherever this specification uses `round`, a half rounds up (approved 2026-10-07)
 - **Spectator (watch mode):** a spectator is not a seat. It sees the public view only: coins, positions, teams, item counts and public items; never a Ball pouch, a secret item, a peek result, a chat, a private hostile attack/Ability target (the use itself is public, §4.1), a secret shield, Lucky Splash's die or Ball gain, the seed or the Event order. Public battle phases and public shields remain visible. See [Engine contract v1](engine-contract.md#spectator-projection-issue-169).
 - **Start income:** the owner's forward movement passing or landing on a new Start milestone pays 5 coins from the bank, once per rewarded milestone (§6.5). Forced movement pays nothing. Nothing is paid at setup.
 
-**Board resolution scope (#34, #55 S09, #162):** Gyms resolve by §4.4 and Event spaces draw and resolve a card by §4.6. Setup offers the Quick 2 Laps preset; the Standard 3 Laps preset exists but is flagged closed until playtest (§1), and the sim can still run it with `--lap-target 3`. See the [engine contract](engine-contract.md#c2-presets-and-placeholder-spaces-issue-34).
+**Board resolution scope (#34, #55 S09, #162):** Gyms resolve by §4.4 and Event spaces draw and resolve a card by §4.6. Setup offers the Quick 2 Laps and Standard 3 Laps presets (§1). The sim runs Standard with `--lap-target 3`. See the [engine contract](engine-contract.md#c2-presets-and-placeholder-spaces-issue-34).
 
 ### 4.2 Turn structure and action budgets
 
@@ -554,7 +561,7 @@ Every level uses the same observation.
 |---|---|
 | Easy | The engine sends immediate effects only; the AI **samples from Jev's `probabilities`** (seeded and logged) |
 | Normal | The engine adds buckets for distance to Start, Laps remaining, sale opportunity and keep value (§5.4); the AI takes the **argmax** |
-| Hard *(cut from the UI by gate G2, §10)* | The engine runs Monte Carlo rollouts from the belief state and sends expected-outcome buckets per option before the argmax. Unknowns are sampled from known information; it never reads the real deck or seed |
+| Hard | The engine runs Monte Carlo rollouts from the belief state and sends expected-outcome buckets per option before the argmax. Unknowns are sampled from known information; it never reads the real deck or seed |
 
 - **Hard rollouts (#61):** the engine (`engine/belief.ts`, `engine/rollout.ts`) takes the deciding seat's own observation and nothing else, so it cannot read the real deck or seed.
   - **Belief:** each sampled world copies everything the seat sees and draws the rest from a seed of its own. An opponent's Poké Balls start at the kit (§4.1) minus one with probability 0.3 per past turn of theirs; its unseen secret items are uniform over utility items; the Event deck is a fresh shuffle. Purchases, catches and other seats' private state are not guessed. The seat's own spent budgets and Rival force are found from its own legal action list. A world that cannot offer exactly that list gives no buckets.
@@ -629,7 +636,7 @@ TypeScript plus a web app with API routes. The folders are `engine/`, `content/`
   - No `TYPESAFE_API_KEY` or `ANTHROPIC_API_KEY` in the sandbox.
   - A PR must cite a spec section and pass CI.
   - One teammate reviews before merge.
-- **CI on every PR:** unit + invariants + a 100-game sim at each of 2, 3 and 4 seats (#55 S16) + offline eval. Live Jev evals run manually or nightly within the §9 budget.
+- **CI on every PR:** unit + invariants + a 100-game sim at each of 2, 3 and 4 seats in Quick (#55 S16), a 100-game sim at 4 seats in Standard, and offline eval. Live Jev evals run manually or nightly within the §9 budget.
 
 ## 8. Verify: four layers
 
@@ -776,7 +783,7 @@ Each layer covers what the one below misses.
 ### C5 · 30 Nov–9 Dec · M5 "Evidence"
 
 - **Gate G2 (6 Dec):** duel Hard against Normal on paired seeds; the result is due by 6 Dec.
-  - **Decided: two levels, Easy and Normal.** Hard is cut from the UI. The duel did not show that Hard beats Normal (score difference +0.003, 95% interval −0.049 to 0.056), so this is no gain, not low power. The result and its checks are in `docs/experiments/g2-hard-vs-normal.md`.
+  - **Decided: the repository owner reopened Hard on 8 Dec 2026 without changing its tuning.** G2 originally shipped two levels, Easy and Normal. The duel did not show that Hard beats Normal (score difference +0.003, 95% interval −0.049 to 0.056), so this is no gain, not low power. The result and its checks are in `docs/experiments/g2-hard-vs-normal.md`.
 - **Deliverables:**
   - 1,000 policy-only games, 100 Jev-in-the-loop games and the exploit policies.
     - **Decided (proposed by the repository owner on #62, accepted by the stream B owner):** the 792-game G2 duel (2 seats, Greedy, no live Sell question) stands in for the 100 Jev-in-the-loop games. Three- and four-seat and non-Greedy Jev games were not run.
@@ -787,7 +794,7 @@ Each layer covers what the one below misses.
   - Bug fixes from playtest and sim; clean-install check of the frozen build.
 - **Code freeze on Wed 9 Dec.** After it, only a fix for a failing §11 step may change code, and the report says which.
 - **Exit:** complete §8 result tables with n; playtest issues prioritised; the §11 demo runs end-to-end from a clean install on the frozen build.
-- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (ship 2 levels). Not planned: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev-in-the-loop games.
+- **Cut if late:** in this order, the multiplayer screens (decided on Fri 27 Nov: if the one-screen play layout, R3 (#281), is not merged by then, they are dropped); Monte Carlo (G2 originally shipped 2 levels; superseded by the 8 Dec owner decision above). Not planned: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev-in-the-loop games.
 
 ### C6 · 10–14 Dec · M6 "Report + demo" (no new features)
 

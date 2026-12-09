@@ -275,7 +275,6 @@ export const en = {
   'mode.quickHint': 'A short game, good for your first time.',
   'mode.standard': 'Standard',
   'mode.standardHint': 'A longer game with more time to collect Pokémon and coins.',
-  'mode.standardClosed': 'Standard opens after the playtest.',
 
   'class.heading': 'Choose your class',
   'class.body':
@@ -376,6 +375,8 @@ export const en = {
   'difficulty.easyHint': 'Picks at random, weighted by how much the AI likes each option.',
   'difficulty.normal': 'Normal',
   'difficulty.normalHint': 'Gets more game information and always picks its top option.',
+  'difficulty.hard': 'Hard',
+  'difficulty.hardHint': 'Plays out possible turns before picking its top option.',
 
   'seat.you': 'You',
 

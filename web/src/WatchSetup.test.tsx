@@ -165,13 +165,22 @@ test(
   SLOW_TEST_MS,
 );
 
-test('a class another AI has and a closed mode are greyed with a reason; every personality is open (§3.1)', async () => {
-  const user = open({ storage: memory() });
+test('watch setup starts a Standard game (§1, §3)', async () => {
+  const store = createGameStore();
+  const user = open({ store, storage: memory(), seed: 1 });
   await user.click(button(t('home.watch')));
   const standard = screen.getByRole('button', { name: new RegExp(t('mode.standard')) });
-  expect(standard).toHaveProperty('disabled', true);
-  expect(reasonOf(standard)).toBe(t('mode.standardClosed'));
-  await user.click(screen.getByRole('button', { name: new RegExp(t('mode.quick')) }));
+  expect(standard).toHaveProperty('disabled', false);
+  await user.click(standard);
+  await user.click(button(t('watchSetup.next')));
+  await user.click(button(t('watchOptions.next')));
+  await user.click(button(t('watchReview.start')));
+  expect(store.getSession()?.state.config.lapTarget).toBe(3);
+});
+
+test('a class another AI has is greyed with a reason; every personality is open (§3.1)', async () => {
+  const user = open({ storage: memory() });
+  await toAis(user);
 
   const holder = classOf(1)!;
   const taken = radio(new RegExp(`^${className(holder)}`));
@@ -348,7 +357,7 @@ test('a saved game waiting on Home wins over a stale watch setup (§3.1)', async
 });
 
 test(
-  'the saved game resumes as a watched game with the same seats and settings (§3.1)',
+  'the saved game resumes as a watched game with the same seats and settings (§3.1, v1.2 §5.6)',
   async () => {
     const storage = memory();
     const first = createGameStore();
@@ -356,7 +365,7 @@ test(
     await toAis(user);
     await user.click(radio(/^3 AIs/));
     await user.click(tab(1));
-    await user.click(radio(/^Normal/));
+    await user.click(radio(/^Hard/));
     await user.click(button(t('watchSetup.next')));
     await user.click(radio(/^Talk off/));
     await user.click(radio(/^Instant/));
@@ -366,6 +375,7 @@ test(
       .getSession()!
       .state.config.seats.map((seat) => [seat.seatIndex, seat.classId]);
     const opponents = first.getOpponents();
+    expect(opponents.find((entry) => entry.seatIndex === 1)?.difficulty).toBe('hard');
     expect(JSON.parse(storage.data.get(META_KEY)!)).toMatchObject({
       watch: { talk: false, pace: 'instant' },
       pace: 'instant',

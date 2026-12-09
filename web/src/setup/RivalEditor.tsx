@@ -119,20 +119,22 @@ export function RivalEditor({
 
       <Section title={t('opponents.difficulty')} small>
         <p className="-mt-2 mb-4 text-ink-soft">{t('opponents.difficultyHint')}</p>
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {DIFFICULTIES.map((difficulty) => (
-            <li key={difficulty}>
-              <ChoiceRadio
-                name={`${name}-difficulty`}
-                value={difficulty}
-                checked={rival.difficulty === difficulty}
-                title={t(`difficulty.${difficulty}`)}
-                description={t(`difficulty.${difficulty}Hint`)}
-                onSelect={() => onChange({ difficulty })}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="@container">
+          <ul className="grid gap-4 @3xl:grid-cols-3">
+            {DIFFICULTIES.map((difficulty) => (
+              <li key={difficulty}>
+                <ChoiceRadio
+                  name={`${name}-difficulty`}
+                  value={difficulty}
+                  checked={rival.difficulty === difficulty}
+                  title={t(`difficulty.${difficulty}`)}
+                  description={t(`difficulty.${difficulty}Hint`)}
+                  onSelect={() => onChange({ difficulty })}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       </Section>
     </div>
   );
