@@ -32,15 +32,17 @@ The hidden-information criterion (zero leaks) is not claimed as met. The checks 
 
 **One known inference remains in the Shop.** Bought utility items are secret, but the price paid and the buyer's utility item count are public. Potion is the only utility item priced at 2 coins. When a buyer without Team Rocket's discount pays 2 coins and that count rises, rivals and spectators can tell the item is a Potion. [#324](https://github.com/AokDesu/poke-monopoly/pull/324), merged after the evaluated snapshot and part of the demo build, shows the two utility offers to the buyer only; everyone else sees the Balls and the price paid. It also gives Team Rocket 2 coins off every utility item (minimum 1), so none of that class's prices names a single item. It did not change the other classes' Potion price.
 
-The speech output screen rejects all 51 unsafe strings in its committed test set; their live Haiku provenance is unverified. No recorded Haiku replies are committed, and the one live crew game is not a recorded adversarial speech corpus, so the speech part of the criterion was not demonstrated. Merged fixes [#265](https://github.com/AokDesu/poke-monopoly/pull/265), [#262](https://github.com/AokDesu/poke-monopoly/pull/262) and [#288](https://github.com/AokDesu/poke-monopoly/pull/288) show why finite sentinel checks and human review are both necessary. See the [stream B section](stream-b-draft.md#a2-hidden-information-leaks--0) for the checked boundaries and fix history.
+The speech output screen rejects all 51 strings in the `unsafe` array of [`ai/speech/fixtures/recorded-replies.json`](../../ai/speech/fixtures/recorded-replies.json) (its test requires at least 30); their live Haiku provenance is unverified. No recorded Haiku replies are committed, and the one live crew game is not a recorded adversarial speech corpus, so the speech part of the criterion was not demonstrated. Merged fixes [#265](https://github.com/AokDesu/poke-monopoly/pull/265), [#262](https://github.com/AokDesu/poke-monopoly/pull/262) and [#288](https://github.com/AokDesu/poke-monopoly/pull/288) show why finite sentinel checks and human review are both necessary. See the [stream B section](stream-b-draft.md#a2-hidden-information-leaks--0) for the checked boundaries and fix history.
 
 ### A3. Play continues without either provider
 
-The decision path falls back to a legal policy; the speech path falls back to the line bank. All-AI simulation and watch-mode tests exercise failure paths, and the [older demo rehearsal](../pr-evidence/64-demo-rehearsal/README.md) checked recovery and the backup badge on restart. A later [offline rehearsal](https://github.com/AokDesu/poke-monopoly/blob/62e66fe5b2398aaa7ebeb8696cddc02fa90855b5/docs/release/freeze-check.md) repeated the keyless restart from a clean install of the demo build (`b0067b75c695d2b5dc88fe76429c561967ad4374`). Neither covers every one-human arrangement through a real provider outage. See the [coverage and gaps](stream-b-draft.md#a3-a-game-can-finish-with-jev-or-haiku-off-or-down) and the [runbook](../runbook.md#3-kill-switches).
+The decision path falls back to a legal policy; the speech path falls back to the line bank. All-AI simulation and watch-mode tests exercise failure paths, and the [older demo rehearsal](../pr-evidence/64-demo-rehearsal/README.md) checked recovery and the backup badge on restart. A later [offline rehearsal](https://github.com/AokDesu/poke-monopoly/blob/62e66fe5b2398aaa7ebeb8696cddc02fa90855b5/docs/release/freeze-check.md) repeated the keyless restart from a clean install of the demo build (`b0067b75c695d2b5dc88fe76429c561967ad4374`). Neither covers every one-human arrangement through a real provider outage.
+
+**Unverified: a human game with one, two and three AI seats under the kill switch.** [Spec §1](../SPEC-v1.0-PokeMonopoly.md#1-goal-hypotheses-and-success-criteria-specify) names this arrangement in a hard gate, and the report does not claim that part of the gate is met. The evidence covers all-AI kill-switch simulations, watch mode at two to four AI seats, and one rehearsal of one human against rival AIs. No committed test runs the human arrangement at each AI seat count with both services off. See the [coverage and gaps](stream-b-draft.md#a3-a-game-can-finish-with-jev-or-haiku-off-or-down) and the [runbook](../runbook.md#3-kill-switches).
 
 ### A4. Spend stays within the caps
 
-The deduplicated reported spend is THB 54.32 of THB 1,500 (3.62%). Haiku accounts for THB 0.0237 of its THB 150 sub-cap. See Part E and the [all-host table](spend-summary.md).
+The deduplicated spend from the checkouts that reported is THB 54.32 of THB 1,500 (3.62%). Haiku accounts for THB 0.0237 of its THB 150 sub-cap. This is not a complete or audited total: unreported checkouts are not counted, and spend after the snapshot is excluded. Source and build: Part E and the [all-host table](spend-summary.md).
 
 ### A5. AI turn p95 is at most two seconds in the measured samples
 
@@ -215,9 +217,26 @@ Two of three participants said they hesitated over keep or sell. A self-report d
 | L10 | The four-personality readout reports small-sample differences, not a causal personality effect size. No matched chat persuasion or general memory treatment was run. |
 | L11 | G2 stands in for the Jev-in-the-loop game set. It has no three- or four-seat tables, no non-Greedy rivals and no live Sell question. Backup policy made most decisions. |
 
-Generated speech (Haiku) was implemented and ran live in one crew game only (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)); every other game used line-bank text. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku. The Shop inference in [A2](#a2-hidden-information-tested-cases-and-one-known-inference) is also a known limit on the hidden-information criterion.
+Generated speech (Haiku) was implemented and ran live in one crew game only, on one reporting checkout (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)); every other game used line-bank text. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku. The Shop inference in [A2](#a2-hidden-information-tested-cases-and-one-known-inference) is also a known limit on the hidden-information criterion.
 
 Sources: [engine triage](../release/engine-triage.md), [C5 policy](../experiments/c5-policy-results.md), [calibration](../../eval/jev/calibration-report.md), [G2](../experiments/g2-hard-vs-normal.md), [P5](../playtest/p5/results.md), [spend](spend-summary.md) and [project plan](../PLAN.md).
+
+### Figure provenance
+
+Each headline figure above comes from the file, field, command and build below. Spend totals are the one exception to committed sources (README rule 1): the usage logs are git-ignored, so they are quoted from the named issue comments and from the P5 results file, and cover only the checkouts that reported.
+
+| Figure | Source and field | Command | Build |
+| --- | --- | --- | --- |
+| 154/168 (91.7%), 136 fixtures, 43 fallbacks | [`eval/jev/README.md`](../../eval/jev/README.md), whole-set score paragraph | `npm run eval:jev -- --offline` | `e7cd0e564a637185d96d422d3788e8c0f698a92b` |
+| Calibration buckets, Wilson intervals | [`eval/jev/calibration-report.md`](../../eval/jev/calibration-report.md), confidence table | `npm run eval:calibration` | same snapshot |
+| 224 constructed chat requests, 0 leaks | [`eval/jev/chat/README.md`](../../eval/jev/chat/README.md), "Leak check" and "Leaks" lines | chat evaluation in that file | no build commit recorded in that file |
+| 51 unsafe speech strings | `unsafe` array of `ai/speech/fixtures/recorded-replies.json` | the speech tests in `ai/speech/` | committed file; not live Haiku output |
+| 3,996/3,996 tests, 300/300 games per set | [`docs/c4-300-game-rerun-2-report.md`](../c4-300-game-rerun-2-report.md#scope-and-reproducibility) | `npm run sim` | `44b02db` |
+| C5 deltas, 1,008 rows, 504 pairs | [`docs/experiments/c5-policy-results.md`](../experiments/c5-policy-results.md#run-record), paired win-credit table | `npm run experiment` | `5b96619` (policy base `1456099`) |
+| G2 +0.003 [−0.049, +0.056], 792 games, 267/550 ms and 521/1,079 ms turns | [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md#results), results tables | `npm run experiment:g2` | no build commit recorded in that file |
+| P5 crew turn p95 1,068 ms (19 turns), 8 Haiku requests | [`docs/playtest/p5/results.md`](../playtest/p5/results.md#live-usage-and-g1), usage and timing section | `npm run usage` on the crew host | `d535210` |
+| G1 team turn p95 1,055 ms (7 turns) | [`docs/playtest/g1/ai-latency.md`](../playtest/g1/ai-latency.md), results table | `npm run usage` on the team host | no build commit recorded in that file (an early team build) |
+| THB 54.32, 3.62%; Haiku THB 0.0237 | [#65 correction](https://github.com/AokDesu/poke-monopoly/issues/65#issuecomment-7517356174) and [combined spend comment](https://github.com/AokDesu/poke-monopoly/issues/65#issuecomment-7514631521); [spend-summary.md](spend-summary.md) | `npm run usage` on each reporting checkout | the builds those hosts ran; unreported checkouts excluded |
 
 ### Delivery, honest demo and lessons
 
