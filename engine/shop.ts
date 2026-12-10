@@ -47,6 +47,16 @@ export function openShop(next: GameState): EngineEvent[] {
   return [...first.events, ...second.events];
 }
 
+/**
+ * The Shop as anyone but its buyer sees it. The price paid is public, so showing which utility items
+ * were offered would let it name the item bought (§4.1, §4.6).
+ */
+export function publicShopPhase(phase: GameState['phase']): GameState['phase'] {
+  return phase.kind === 'shop'
+    ? { ...phase, offers: phase.offers.filter((offer) => offer.kind === 'ball') }
+    : phase;
+}
+
 /** One validated purchase or skip closes the Shop; there is no refresh (§4.6). */
 export function confirmShop(next: GameState, action: Action): EngineEvent[] {
   if (next.phase.kind !== 'shop') return [];

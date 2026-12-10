@@ -308,6 +308,7 @@ Each turn has three budgets. They do not accumulate, and inventory and cooldown 
 
 - Always shows all 3 Balls plus 2 distinct random utility items.
 - Buy at most 1 unit or skip; no refresh.
+- Only the buyer sees which 2 utility items are offered. Rivals and a spectator see the Balls and, after a purchase, the price paid (§4.1).
 - Team Rocket pays 2 fewer coins for each utility item offered (minimum 1). Balls keep their normal prices. The discount covers every utility item so that the public price paid does not single out a hostile one.
 
 **C4 Shop pool (#58):** draw the 2 utility offers without replacement from all 7 Appendix A utility items using the logged RNG. Payment goes to the bank. Bought items are secret. See the [Shop contract](engine-contract.md#shop-issue-29).

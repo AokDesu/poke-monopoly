@@ -46,6 +46,10 @@ function visibleTo(before: GameState, event: EngineEvent, seatIndex: number): bo
   if (event.kind === 'random_result' && event.purpose === 'event:e4:item') {
     return seatIndex === before.activeSeatIndex;
   }
+  // The Shop draws name the two utility items offered, which only the buyer sees (§4.6).
+  if (event.kind === 'random_result' && event.purpose === 'shop:item') {
+    return seatIndex === before.activeSeatIndex;
+  }
   if (event.kind === 'item_gained') return event.ownerId === observerId;
   if (event.kind === 'random_result' && isHiddenChanceRoll(before, event.purpose, seatIndex)) {
     return false;

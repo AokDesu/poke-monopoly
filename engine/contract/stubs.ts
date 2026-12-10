@@ -27,7 +27,7 @@ import {
   recordTurnCommand,
 } from '../turns.ts';
 import { confirmCatch, recordCatchRoll } from '../catching.ts';
-import { confirmShop } from '../shop.ts';
+import { confirmShop, publicShopPhase } from '../shop.ts';
 import { itemChoices, resolvePickpocketReaction, useItem } from '../items.ts';
 import { ENGINE_VERSION } from '../versions.ts';
 import { recordSale, validSale } from '../selling.ts';
@@ -75,7 +75,7 @@ export function observe(state: GameState, seatIndex: number): Observation {
   const ownPlayer = state.players.find((player) => player.seatIndex === seatIndex);
   if (!ownPlayer) throw new RangeError('Unknown seat index');
   const debuffed = ownPlayer.team.filter((pokemon) => pokemon.combatDebuffed);
-  let phase = state.phase;
+  let phase = seatIndex === state.activeSeatIndex ? state.phase : publicShopPhase(state.phase);
   if (phase.kind === 'chance_roll' && 'targetSeatIndex' in phase.effect) {
     const effect = { ...phase.effect };
     delete effect.targetSeatIndex;

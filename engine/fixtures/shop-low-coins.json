@@ -868,18 +868,6 @@
               "kind": "ball",
               "ballType": "ultra",
               "price": 3
-            },
-            {
-              "id": "offer-potion",
-              "itemId": "potion",
-              "kind": "utility",
-              "price": 2
-            },
-            {
-              "id": "offer-repel",
-              "itemId": "repel",
-              "kind": "utility",
-              "price": 3
             }
           ]
         },

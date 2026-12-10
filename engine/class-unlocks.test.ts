@@ -7,7 +7,17 @@ import evolutions from '../content/evolutions.json' with { type: 'json' };
 import items from '../content/items.json' with { type: 'json' };
 import species from '../content/species.json' with { type: 'json' };
 import { parseContent, toEngineContent } from '../content/schema.ts';
-import { applyAction, createGame, createGameConfig, legalActions, saleQuote } from './index.ts';
+import {
+  actionVisibleTo,
+  actionVisibleToSpectator,
+  applyAction,
+  createGame,
+  createGameConfig,
+  legalActions,
+  observe,
+  observeSpectator,
+  saleQuote,
+} from './index.ts';
 import type { Action, GameState, PokemonInstance } from './index.ts';
 
 const content = toEngineContent(
@@ -69,6 +79,57 @@ test('Team Rocket pays two fewer coins for every utility Shop item, to a minimum
   expect(bought.events).toContainEqual(
     expect.objectContaining({ kind: 'coin_transfer', amount: 1, reason: 'shop_purchase' }),
   );
+});
+
+/** Everything a rival seat and a spectator are shown from the Shop opening to the purchase. */
+function purchaseViews(shopSeed: number) {
+  const state = game(1, 0);
+  // Only the Shop draw differs between seeds, so any difference in a view comes from the offers.
+  state.rng = game(shopSeed, 0).rng;
+  const opened = openedShop(state, 20);
+  return opened.offers
+    .filter((offer) => offer.kind === 'utility')
+    .map((offer) => {
+      const bought = act(opened.state, 'buy', { offerId: offer.id });
+      return {
+        itemId: offer.itemId,
+        rival: [
+          actionVisibleTo(opened.before, opened.record, 1, 0),
+          observe(opened.state, 1).public,
+          actionVisibleTo(opened.state, bought.record, 1, 1),
+          observe(bought.state, 1).public,
+        ],
+        spectator: [
+          actionVisibleToSpectator(opened.before, opened.record, 0),
+          observeSpectator(opened.state).public,
+          actionVisibleToSpectator(opened.state, bought.record, 1),
+          observeSpectator(bought.state).public,
+        ],
+        buyerOffers: observe(opened.state, 0).public.phase,
+        offers: opened.offers,
+      };
+    });
+}
+
+test('neither a rival nor a spectator can tell which utility item Team Rocket bought (§4.1, §4.6, §5.4)', () => {
+  const purchases = new Map<string, ReturnType<typeof purchaseViews>[number]>();
+  for (let seed = 1; seed <= 200 && purchases.size < 7; seed++) {
+    for (const purchase of purchaseViews(seed)) purchases.set(purchase.itemId, purchase);
+  }
+  // Items sharing a price must look the same to everyone but the buyer.
+  const samePrice = [
+    ['price-shield', 'battle-ticket'],
+    ['repel', 'sticky-web', 'pickpocket', 'lucky-egg', 'potion'],
+  ];
+  expect([...purchases.keys()].sort()).toEqual(samePrice.flat().sort());
+  for (const [first, ...others] of samePrice) {
+    const expected = purchases.get(first!)!;
+    expect(expected.buyerOffers).toEqual({ kind: 'shop', offers: expected.offers });
+    for (const itemId of others) {
+      expect(purchases.get(itemId)!.rival, itemId).toEqual(expected.rival);
+      expect(purchases.get(itemId)!.spectator, itemId).toEqual(expected.spectator);
+    }
+  }
 });
 
 function pokemon(speciesId: string, overrides: Partial<PokemonInstance> = {}): PokemonInstance {

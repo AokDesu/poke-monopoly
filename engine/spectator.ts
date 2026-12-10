@@ -8,6 +8,7 @@ import {
   type SeatActionRecord,
   type SeatEvent,
 } from './visibility.ts';
+import { publicShopPhase } from './shop.ts';
 
 /** What a watcher with no seat sees: the public half of an observation (§4.1). */
 export type SpectatorObservation = { public: Observation['public'] };
@@ -23,6 +24,8 @@ export function observeSpectator(state: GameState): SpectatorObservation {
   return {
     public: {
       ...view,
+      // `view` is a seat's, and that seat may be the buyer.
+      phase: publicShopPhase(view.phase),
       stateRevision: publicRevision(state),
       ...(view.attackHistory && {
         attackHistory: view.attackHistory.filter((attempt) => attempt.source === 'pvp_declaration'),
@@ -52,6 +55,7 @@ function publicEvent(before: GameState, event: EngineEvent): boolean {
     case 'random_result':
       return (
         !event.purpose.startsWith('shuffle:') &&
+        event.purpose !== 'shop:item' &&
         event.purpose !== 'event:e4:item' &&
         !(before.phase.kind === 'chance_roll' && event.purpose === pendingChanceRollPurpose(before))
       );
