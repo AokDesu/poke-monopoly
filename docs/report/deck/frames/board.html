@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=base.css><style>
+.stage{position:absolute;top:64px;left:0;right:0;bottom:0;background:linear-gradient(var(--sky),var(--skylow))}
+.board{position:absolute;left:172px;top:22px;display:grid;grid-template-columns:repeat(7,98px);grid-template-rows:repeat(7,98px);gap:6px}
+.sq{border-radius:16px;border:3px solid rgba(21,38,74,.25);display:flex;align-items:flex-end;justify-content:center;font:700 15px Fredoka;padding-bottom:6px;color:var(--ink)}
+.start{background:var(--red);color:#fff}.wild{background:#c7eaae}.shop{background:#8cc9f5}.event{background:#ffdb69}.gym{background:#f6b27a}
+.ctr{grid-column:2/7;grid-row:2/7;background:var(--panel);border-radius:22px;border:3px solid var(--lip);padding:18px;display:flex;flex-direction:column;gap:12px}
+.ctr h3{font:600 28px Fredoka}
+.cards{display:flex;gap:12px}.card{flex:1;background:var(--tint);border:3px solid var(--line);border-radius:16px;padding:10px;text-align:center;font:700 18px Fredoka}
+.orb{width:56px;height:56px;border-radius:50%;margin:0 auto 6px;border:4px solid var(--ink)}
+.btns{display:flex;gap:12px;margin-top:auto}.btn{flex:1;text-align:center;border-radius:14px;padding:10px;font:600 24px Fredoka;color:#fff;box-shadow:0 5px 0 var(--redlip);background:var(--red)}
+.btn.alt{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 var(--goldlip)}
+.tok{position:absolute;width:34px;height:34px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+</style><div class=win><div class=bar><i class=dot></i><i class=dot></i><i class=dot></i><span style="margin-left:12px">Round 7 · Your turn</span><span class=pill style="margin-left:auto;background:var(--gold)">38 coins</span></div>
+<div class=stage><div class=board id=b></div></div></div>
+<script>
+const k=['start','wild','shop','wild','event','wild','gym','wild','shop','wild','event','wild','gym','wild','shop','wild','event','wild','gym','wild','shop','wild','event','wild'];
+const nm={start:'Start',wild:'Wild',shop:'Shop',event:'Event',gym:'Gym'};
+const b=document.getElementById('b');const pos=[];
+for(let i=0;i<7;i++)pos.push([0,i]);for(let r=1;r<7;r++)pos.push([r,6]);for(let c=5;c>=0;c--)pos.push([6,c]);for(let r=5;r>=1;r--)pos.push([r,0]);
+pos.forEach(([r,c],i)=>{const d=document.createElement('div');d.className='sq '+k[i];d.style.gridRow=r+1;d.style.gridColumn=c+1;d.textContent=nm[k[i]];b.appendChild(d)});
+const ctr=document.createElement('div');ctr.className='ctr';ctr.innerHTML=`<h3>You caught a Pokémon</h3><div class=cards><div class=card><div class=orb style="background:var(--grass)"></div>Keep<br><small style="font:600 15px Nunito;color:var(--ink2)">Ability, fights, evolve</small></div><div class=card><div class=orb style="background:var(--gold)"></div>Sell<br><small style="font:600 15px Nunito;color:var(--ink2)">Coins at Start</small></div></div><div class=btns><div class="btn alt">Keep</div><div class=btn>Sell for 4</div></div>`;b.appendChild(ctr);
+[[1,0,'#205db8'],[6,3,'#c92d20'],[3,6,'#246b36']].forEach(([r,c,col],i)=>{});
+</script>
