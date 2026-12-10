@@ -8,7 +8,7 @@ import items from '../content/items.json' with { type: 'json' };
 import species from '../content/species.json' with { type: 'json' };
 import { parseContent, toEngineContent } from '../content/schema.ts';
 import { applyAction, createGame, createGameConfig, legalActions, saleQuote } from './index.ts';
-import type { GameState, PokemonInstance } from './index.ts';
+import type { Action, GameState, PokemonInstance } from './index.ts';
 
 const content = toEngineContent(
   parseContent({ board, classes, config, events, evolutions, items, species }),
@@ -30,7 +30,7 @@ function game(seed: number, activeSeatIndex: number) {
   return state;
 }
 
-function act(state: GameState, kind: string, payload = {}) {
+function act(state: GameState, kind: Action['kind'], payload = {}) {
   const result = applyAction(state, {
     actorId: state.players[state.activeSeatIndex]!.actorId,
     actionSeq: state.stateRevision + 1,
