@@ -1,6 +1,6 @@
 # Poke Monopoly — 12-slide speaker script
 
-Shared CSC493/691 presentation · Approximately 10 minutes including demo transitions. The paragraphs are speaker notes; the evidence and visual cues are not spoken. This document reflects the assembly evidence snapshot. Before deck export, reconcile S03, S10 and S11 with the approved feature changes and the clean-install freeze record. Do not replace a pending fact with a planned result.
+Shared CSC493/691 presentation · Approximately 10 minutes including demo transitions. The paragraphs are speaker notes; the evidence and visual cues are not spoken. The evaluated snapshot is `e7cd0e564a637185d96d422d3788e8c0f698a92b`; the demo build is `main` at `b0067b75c695d2b5dc88fe76429c561967ad4374`. Results come from the builds their sources name. Before deck export, update S10 and S11 if the live Jev rehearsal has run. Do not replace a pending fact with a planned result.
 
 ## S01 — Auditable AI rivals in a web board game
 
@@ -20,9 +20,9 @@ We started with three questions. First, do decisions like keeping or selling, ch
 
 ## S03 — Game loop and shipped scope
 
-**Visual:** Board and hand frame, with catch, keep or sell, battle or evolve, and Social. Confirm the frozen setup and which approved options landed before updating the scope matrix and these notes.
+**Visual:** Board and hand frame, with catch, keep or sell, battle or evolve, and Social. Scope matrix with two columns: evaluated snapshot `e7cd0e564a637185d96d422d3788e8c0f698a92b` and demo build `b0067b75c695d2b5dc88fe76429c561967ad4374`.
 
-Here is one trip around the board. Catching gets you a Pokémon, not an automatic point. At Start you decide whether to sell for coins now or keep it for its Ability, fights and evolution later. Social play gives players topic buttons, instant trades and a no-attack promise. Local seats share the device, and watch mode has no human seat. In the assembly snapshot, Quick was playable, there were six core classes and four personalities, and setup offered Easy and Normal. Typed chat and Pokémon-for-Pokémon offers are outside the approved freeze scope.
+Here is one trip around the board. Catching gets you a Pokémon, not an automatic point. At Start you decide whether to sell for coins now or keep it for its Ability, fights and evolution later. Social play gives players topic buttons, instant trades and a no-attack promise. Local seats share the device, and watch mode has no human seat. Two builds matter here. The snapshot we evaluated offline had Quick, Easy and Normal, six classes and four personalities. The build we demo adds Standard, Hard, Team Rocket and Collector. Typed chat and Pokémon-for-Pokémon offers are in neither.
 
 **Evidence:** [Spec §1 and §§3–4](../SPEC-v1.0-PokeMonopoly.md), [L4](final-report.md#part-f--limitations).
 
@@ -46,7 +46,7 @@ Stream A owned engine rules, replay and the simulation work. Stream B owned Jev,
 
 **Visual:** What Jev chose beside the G2 interval. Use a measured demo result or label the illustrative probabilities; never substitute illustration for a live answer.
 
-This is a Jev-only result. In demo mode, the choice panel can show a rival's private options, probabilities and confidence. Normal play does not show them. The engine still applies the action. To test Hard, we played seven hundred and ninety-two live games in paired blocks, with two Greedy seats. Hard minus Normal was plus zero point zero zero three; the ninety-five percent interval ran from minus zero point zero four nine to plus zero point zero five six. Hard was not shown to beat Normal, so G2 recommended shipping two levels. A later decision to expose Hard would not change that experiment. The backup policy made most decisions on both levels.
+This is a Jev-only result. In demo mode, the choice panel can show a rival's private options, probabilities and confidence. Normal play does not show them. The engine still applies the action. To test Hard, we played seven hundred and ninety-two live games in paired blocks, with two Greedy seats. Hard minus Normal was plus zero point zero zero three; the ninety-five percent interval ran from minus zero point zero four nine to plus zero point zero five six. Hard was not shown to beat Normal, so G2 recommended shipping two levels. The demo build offers Hard by a later decision, which does not change that result. The backup policy made most decisions on both levels.
 
 **Evidence:** [G2](../experiments/g2-hard-vs-normal.md#results), [Spec §11](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo).
 
@@ -76,19 +76,19 @@ These games used neither paid service. In the Cycle 4 rerun, six hundred games f
 
 ## S10 — Kill switches, budgets and the honest demo
 
-**Visual:** Separate latency labels, budget bar and §11 walk. Add the freeze tag and exact commit only after a verified walk.
+**Visual:** Separate latency labels, budget bar and §11 walk, labelled as an offline rehearsal of `b0067b75c695d2b5dc88fe76429c561967ad4374`. No freeze tag was created.
 
-In the live duel, Normal's turn p95 was five hundred and fifty milliseconds. In a separate crew game, it was one thousand and sixty-eight over nineteen timed turns. We do not average those. Reported spend was fifty-four baht and thirty-two satang out of fifteen hundred baht, with the duel already inside the Stream B total. For the demo, we announce the prepared scene, show the choice and engine result, show a challenge and reward, and inspect promise memory. Then we restart with Jev disabled; the backup badge tells you a different policy is deciding. Haiku has a separate switch. The older rehearsal does not count as the frozen clean-install walk.
+In the live duel, Normal's turn p95 was five hundred and fifty milliseconds. In a separate crew game, it was one thousand and sixty-eight over nineteen timed turns. We do not average those. Reported spend was fifty-four baht and thirty-two satang out of fifteen hundred baht, with the duel already inside the Stream B total. For the demo, we announce the prepared scene, show the choice and engine result, show a challenge and reward, and inspect promise memory. Then we restart with Jev disabled; the backup badge tells you a different policy is deciding. Haiku has a separate switch. We have rehearsed these steps offline; showing them with the live Jev service is a separate check.
 
-**Evidence:** [Runbook](../runbook.md), [spend](spend-summary.md), [§11](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo), [older rehearsal](../pr-evidence/64-demo-rehearsal/README.md).
+**Evidence:** [Runbook](../runbook.md), [spend](spend-summary.md), [§11](../SPEC-v1.0-PokeMonopoly.md#11-an-honest-demo), [offline rehearsal](https://github.com/AokDesu/poke-monopoly/blob/62e66fe5b2398aaa7ebeb8696cddc02fa90855b5/docs/release/freeze-check.md) ([#325](https://github.com/AokDesu/poke-monopoly/pull/325)).
 
 ## S11 — Human evidence, timeline and limitations
 
-**Visual:** October start, November re-plan, December freeze and due date. Keep early G1 and P5 rows separate; review P5-F02 against frozen setup copy without rewriting its historical finding.
+**Visual:** October start, November re-plan, December offline rehearsal, live rehearsal still open, and due date. Keep early G1 and P5 rows separate; P5-F02 is a finding from before Standard opened.
 
-We began in October, cut stretch work in November, and planned a December ninth freeze before submitting on the fifteenth. The three early participant sheets did not establish the G1 hesitation and live-turn requirement. The later P5 crew round used a pinned build and found no release blockers in the paths tested. Its tab-icon finding was fixed. The wording on locked Standard was a separate observation, not proof that a longer mode worked for participants. No consented coded P5 sheet is in this evidence snapshot. The duel also covered only two Greedy seats and no live Sell question; we make no general chat or memory effect claim.
+We began in October, cut stretch work in November, then reopened Standard, Hard and two classes in December. On December tenth we rehearsed all eight demo steps from a clean install, offline and without keys. They passed within that scope. Steps three and seven still need the real Jev service. We submit on the fifteenth. The three early participant sheets did not establish the G1 hesitation and live-turn requirement. The later P5 crew round used a pinned build and found no release blockers in the paths tested. Its tab-icon finding was fixed. Its note on locked Standard was a separate observation; Standard is open now, but no participant run shows how the longer game plays. No consented coded P5 sheet is in this evidence snapshot. The duel also covered only two Greedy seats and no live Sell question; we make no general chat or memory effect claim.
 
-**Evidence:** [Plan](../PLAN.md), [P5](../playtest/p5/results.md), [limitations](final-report.md#part-f--limitations).
+**Evidence:** [Plan](../PLAN.md), [offline rehearsal](https://github.com/AokDesu/poke-monopoly/blob/62e66fe5b2398aaa7ebeb8696cddc02fa90855b5/docs/release/freeze-check.md), [P5](../playtest/p5/results.md), [limitations](final-report.md#part-f--limitations).
 
 ## S12 — What is done, what remains and what we learned
 

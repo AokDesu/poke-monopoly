@@ -6,7 +6,7 @@ Runbook and key handling for the server, and for the `npm run usage` summary thi
 
 Start with the [assembled report](final-report.md), [all-host spend reconciliation](spend-summary.md) or [12-slide speaker script](slide-script.md). The [course deliverable format](../PLAN.md#course-deliverable-format) applies to the shared team submission.
 
-The outline below is a historical evidence index. [Final report, stream B](stream-b-draft.md) holds that stream's sections and evidence tables. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report.
+The outline below is a historical evidence index. [Final report, stream B](stream-b-draft.md) holds that stream's sections and evidence tables. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; a live-Jev demonstration of §11 steps 3 and 7 and the formal participant cohort are not supplied by this report. The [offline rehearsal of the demo build](https://github.com/AokDesu/poke-monopoly/blob/62e66fe5b2398aaa7ebeb8696cddc02fa90855b5/docs/release/freeze-check.md) is recorded separately.
 
 ## How to read this outline
 
