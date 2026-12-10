@@ -308,7 +308,7 @@ Each turn has three budgets. They do not accumulate, and inventory and cooldown 
 
 - Always shows all 3 Balls plus 2 distinct random utility items.
 - Buy at most 1 unit or skip; no refresh.
-- Team Rocket pays 2 fewer coins for each hostile utility item offered (minimum 1). Balls and other utility items keep their normal prices.
+- Team Rocket pays 2 fewer coins for each utility item offered (minimum 1). Balls keep their normal prices. The discount covers every utility item so that the public price paid does not single out a hostile one.
 
 **C4 Shop pool (#58):** draw the 2 utility offers without replacement from all 7 Appendix A utility items using the logged RNG. Payment goes to the bank. Bought items are secret. See the [Shop contract](engine-contract.md#shop-issue-29).
 
@@ -870,7 +870,7 @@ The prototype succeeds when players enjoy the decisions, feel that each opponent
 | Nurse Joy | Chansey | Loses no coins on a PvP loss; removes the team's tired status at turn start | Price Shield |
 | Bug Catcher | Caterpie | +1 catch against bug; sells bug +2 | Sticky Web |
 | Researcher | Porygon | +3 on the first Pokémon sold at Start each Lap | Potion |
-| Team Rocket | Rattata | Hostile items cost 2 less at the Shop (minimum 1) | Pickpocket |
+| Team Rocket | Rattata | Utility items cost 2 less at the Shop (minimum 1) | Pickpocket |
 | Collector | Pidgey | Sells rarity=rare +2 | Great Ball |
 
 Every bonus must have a real chance to trigger as a pass condition. A class does not pass just because its win rate is in range.

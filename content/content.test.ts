@@ -414,7 +414,7 @@ describe('the parsed content is the engine’s Content', () => {
       'nurse-joy': 'turn_start_team_heal',
       fisherman: 'water_catch_bonus',
       'bug-catcher': 'bug_catch_sale_bonus',
-      'team-rocket': 'hostile_shop_discount',
+      'team-rocket': 'utility_shop_discount',
       collector: 'rare_sale_bonus',
     });
     const seat = (classId: string, seatIndex: number, starterSpeciesId: string) => ({

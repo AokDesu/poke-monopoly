@@ -42,24 +42,27 @@ function act(state: GameState, kind: Action['kind'], payload = {}) {
   return result;
 }
 
-test('Team Rocket pays two fewer coins for hostile Shop items, to a minimum of one (Appendix A)', () => {
-  function shop(seed: number, seat: number, coins: number) {
-    const state = game(seed, seat);
-    state.phase = { kind: 'resolve' };
-    state.players[seat]!.routeProgress = 4;
-    state.players[seat]!.coins = coins;
-    const opened = act(state, 'skip').state;
-    if (opened.phase.kind !== 'shop') throw new Error('Expected a Shop');
-    const prices = Object.fromEntries(
-      opened.phase.offers.map((offer) => [offer.itemId, offer.price]),
-    );
-    return { opened, prices };
-  }
+/** The Shop opened by landing on Shop space 5 and skipping its Resolve step. */
+function openedShop(state: GameState, coins: number) {
+  const seat = state.activeSeatIndex;
+  state.phase = { kind: 'resolve' };
+  state.players[seat]!.routeProgress = 4;
+  state.players[seat]!.coins = coins;
+  const result = act(state, 'skip');
+  const { phase } = result.state;
+  if (phase.kind !== 'shop') throw new Error('Expected a Shop');
+  const prices = Object.fromEntries(phase.offers.map((offer) => [offer.itemId, offer.price]));
+  return { before: state, ...result, offers: phase.offers, prices };
+}
 
-  const { opened, prices } = shop(4, 0, 1);
-  expect(prices).toEqual({ 'poke-ball': 1, 'great-ball': 2, 'ultra-ball': 3, potion: 2, repel: 1 });
-  expect(shop(4, 1, 1).prices.repel).toBe(3);
-  expect(shop(1, 0, 2).prices).toMatchObject({ 'battle-ticket': 2, 'price-shield': 4 });
+test('Team Rocket pays two fewer coins for every utility Shop item, to a minimum of one (Appendix A)', () => {
+  const { state: opened, prices } = openedShop(game(4, 0), 1);
+  expect(prices).toEqual({ 'poke-ball': 1, 'great-ball': 2, 'ultra-ball': 3, potion: 1, repel: 1 });
+  expect(openedShop(game(4, 1), 1).prices.repel).toBe(3);
+  expect(openedShop(game(1, 0), 2).prices).toMatchObject({
+    'battle-ticket': 2,
+    'price-shield': 2,
+  });
   expect(legalActions(opened, 0).enabled.map((choice) => choice.id)).toContain('buy:offer-repel');
   const bought = act(opened, 'buy', { offerId: 'offer-repel' });
   expect(bought.state.players[0]!.coins).toBe(0);

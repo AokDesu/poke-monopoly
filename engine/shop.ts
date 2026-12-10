@@ -1,5 +1,4 @@
 import { classBonus } from './classes.ts';
-import { isHostileItem } from './items.ts';
 import { int } from './rng.ts';
 import { publicRevision } from './visibility.ts';
 import type { Action, Content, EngineEvent, GameState } from './contract/schema.ts';
@@ -19,7 +18,7 @@ export function openShop(next: GameState): EngineEvent[] {
   const second = int(first.rng, pool.length, 'shop:item');
   next.rng = second.rng;
   const player = next.players.find((entry) => entry.seatIndex === next.activeSeatIndex)!;
-  const discount = classBonus(next.content, player.classId, { kind: 'hostile_shop_discount' });
+  const discount = classBonus(next.content, player.classId, { kind: 'utility_shop_discount' });
   const balls = next.content.items.flatMap((item) =>
     item.kind === 'ball'
       ? [
@@ -41,7 +40,7 @@ export function openShop(next: GameState): EngineEvent[] {
         id: `offer-${item.id}`,
         itemId: item.id,
         kind: 'utility' as const,
-        price: discount && isHostileItem(item.id) ? Math.max(1, item.price - discount) : item.price,
+        price: discount ? Math.max(1, item.price - discount) : item.price,
       })),
     ],
   };

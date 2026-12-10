@@ -52,8 +52,8 @@
     "name": "Team Rocket",
     "starterSpeciesIds": ["rattata"],
     "classItemId": "pickpocket",
-    "passive": "hostile_shop_discount",
-    "passiveText": "Hostile items cost 2 less at the Shop (minimum 1)"
+    "passive": "utility_shop_discount",
+    "passiveText": "Utility items cost 2 less at the Shop (minimum 1)"
   },
   {
     "id": "collector",
