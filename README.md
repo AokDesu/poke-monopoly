@@ -53,6 +53,7 @@ it does not invent an action.
 `GET /api/ai/status` supplies backup-only mode and its reason; decision `source`
 supplies per-rival backup status. When every rival is using backup, one combined
 banner stays visible and the game continues. To try this without a key, run
+`npm run dev` and open `http://localhost:5173`. To try it in the built app, run
 `JEV_ENABLED=false npm start` after `npm run build`.
 
 The decision JSON contract is unchanged. Additive response headers carry
