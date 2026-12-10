@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { realEngine } from '../engine.ts';
+import { experimentEngine } from '../engine.ts';
 import { seatSetup, type InvariantCheck } from '../runner.ts';
 import {
   analyzeG2,
@@ -66,7 +66,7 @@ function runG2Cli(
   io: ReturnType<typeof makeIo>,
   backend: DuelBackend = offlineBackend,
 ): Promise<number> {
-  return runG2CliWith(args, realEngine, noViolations, io, () => provenance, backend);
+  return runG2CliWith(args, experimentEngine, noViolations, io, () => provenance, backend);
 }
 
 /** A backend that must never play a game: a `create` that throws fails the test that reaches it. */
@@ -88,19 +88,19 @@ function makeIo() {
 
 describe('the plan', () => {
   test('is runnable on this engine and its seeds are disjoint from the C5 ledger', () => {
-    expect(validateG2Plan(plan, realEngine.classIds, c5.seedLedger)).toEqual([]);
+    expect(validateG2Plan(plan, experimentEngine.classIds, c5.seedLedger)).toEqual([]);
     expect(plan.seeds.first).toBeGreaterThanOrEqual(1_000_000);
   });
 
   test('reports an overlap with another range and a seed count off the class rotation', () => {
-    const problems = validateG2Plan(plan, realEngine.classIds, [
+    const problems = validateG2Plan(plan, experimentEngine.classIds, [
       { id: 'other', first: plan.seeds.first + 10, last: plan.seeds.first + 20 },
     ]);
     expect(problems.some((p) => p.includes('overlap other'))).toBe(true);
     const odd = { ...plan, seeds: { ...plan.seeds, count: 197 } } as G2Plan;
-    expect(validateG2Plan(odd, realEngine.classIds).some((p) => p.includes('multiple of 6'))).toBe(
-      true,
-    );
+    expect(
+      validateG2Plan(odd, experimentEngine.classIds).some((p) => p.includes('multiple of 6')),
+    ).toBe(true);
   });
 
   test('names the registered policies Hard, Normal and Normal', () => {
@@ -178,7 +178,7 @@ describe('the design: rotation and pairing', () => {
   test('over the seeds every class takes every seat equally often', () => {
     const count = { 0: {} as Record<string, number>, 1: {} as Record<string, number> };
     for (let offset = 0; offset < plan.seeds.count; offset++) {
-      const setup = seatSetup(realEngine.classIds, 2, plan.seeds.first + offset);
+      const setup = seatSetup(experimentEngine.classIds, 2, plan.seeds.first + offset);
       for (const seat of setup) {
         const bySeat = count[seat.seatIndex as 0 | 1];
         bySeat[seat.classId] = (bySeat[seat.classId] ?? 0) + 1;
@@ -217,7 +217,13 @@ describe('a game on the seeded fake client', () => {
     async () => {
       const [control, treatment] = planG2Games(plan, { seedBase: SMOKE_BASE, seeds: 1 });
       for (const game of [control!, treatment!]) {
-        const row = await playG2Game(realEngine, game, noViolations, provenance, offlineBackend);
+        const row = await playG2Game(
+          experimentEngine,
+          game,
+          noViolations,
+          provenance,
+          offlineBackend,
+        );
         expect(row).toMatchObject({
           mode: 'fake',
           rolloutMs: null,
@@ -247,7 +253,7 @@ describe('a game on the seeded fake client', () => {
       expect(offlineBackend.mode()).toBe('disabled');
       const [, treatment] = planG2Games(plan, { seedBase: SMOKE_BASE, seeds: 1 });
       const row = await playG2Game(
-        realEngine,
+        experimentEngine,
         treatment!,
         noViolations,
         provenance,

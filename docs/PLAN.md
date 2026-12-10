@@ -38,7 +38,7 @@ Per-cycle deliverables and the "cut if late" line for each cycle are in spec §1
 Order when time runs short (spec §10):
 
 1. Database and public hosting.
-2. Stretch classes.
+2. Extra classes (Team Rocket and Collector; kept for v1.2).
 3. Monte Carlo/Hard.
 4. Animation and decorative graphs.
 5. Free-text chat.
@@ -62,6 +62,8 @@ Why: the owner's schedule for the date is code frozen about 9 Dec, report and de
 2026-11-23: re-plan for the 15 Dec date → cut-list items moved: stretch classes; chat card rework (not on the numbered list); Jev games 300 → 100 (already on the spec §10 cut line)
 
 Why: the owner decided the re-plan in #183 on 2026-11-23: the cycle rows above were changed so that C5 (30 Nov–9 Dec) holds the evidence and the code freeze on Wed 9 Dec, and C6 (10–14 Dec) is a report and demo week with no new features. Cut from the plan: stretch classes (Team Rocket, Collector), the chat card rework (#257) and the extra 200 Jev games. If the one-screen play layout (R3, #281) is not merged by 27 Nov, the multiplayer screens (#258) go too.
+
+2026-12-08: owner decision for v1.2 → Team Rocket and Collector return for the frozen build with their Appendix A passives. Pokémon-for-Pokémon deals, typed chat and the chat card rework (#257) remain out.
 
 ## Rule: when dates become known
 

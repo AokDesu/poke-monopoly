@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { checkInvariants } from '../../engine/index.ts';
 import { analyzePaired } from '../analysis/paired.ts';
-import { realEngine } from '../engine.ts';
+import { experimentEngine } from '../engine.ts';
 import {
   EXPERIMENT_POLICIES,
   EXPLOIT_POLICY_IDS,
@@ -59,7 +59,7 @@ function plan(policy: string, seats: number, block: number, arm: 'control' | 'tr
 
 describe('the manifest on this engine', () => {
   test('is runnable: every policy registered, counts and class rotation match the sim', () => {
-    expect(validateManifest(manifest, EXPERIMENT_POLICIES, realEngine.classIds)).toEqual([]);
+    expect(validateManifest(manifest, EXPERIMENT_POLICIES, experimentEngine.classIds)).toEqual([]);
     expect(manifest.cells).toHaveLength(21);
     expect(manifest.cells.reduce((n, c) => n + c.games, 0)).toBe(1008);
   });
@@ -68,12 +68,12 @@ describe('the manifest on this engine', () => {
     const without = Object.fromEntries(
       Object.entries(EXPERIMENT_POLICIES).filter(([id]) => id !== 'sell-all'),
     );
-    expect(validateManifest(manifest, without, realEngine.classIds)).toContain(
+    expect(validateManifest(manifest, without, experimentEngine.classIds)).toContain(
       'policy sell-all is not registered',
     );
     const wrongClass = structuredClone(manifest);
     wrongClass.schedule.seats2[0]!.focalClass = 'researcher';
-    const problems = validateManifest(wrongClass, EXPERIMENT_POLICIES, realEngine.classIds);
+    const problems = validateManifest(wrongClass, EXPERIMENT_POLICIES, experimentEngine.classIds);
     // The 2-seat schedule is shared by the seven 2-seat cells, so each reports it.
     expect(problems).toHaveLength(7);
     expect(problems.every((problem) => problem.includes('focal class researcher'))).toBe(true);
@@ -81,7 +81,7 @@ describe('the manifest on this engine', () => {
     overlap.cells[1]!.seedFirst = overlap.cells[0]!.seedFirst;
     overlap.cells[1]!.seedLast = overlap.cells[0]!.seedLast;
     expect(
-      validateManifest(overlap, EXPERIMENT_POLICIES, realEngine.classIds).some((p) =>
+      validateManifest(overlap, EXPERIMENT_POLICIES, experimentEngine.classIds).some((p) =>
         p.includes('is in two cells'),
       ),
     ).toBe(true);
@@ -89,7 +89,7 @@ describe('the manifest on this engine', () => {
 
   test('the manifest game-row table is a subset of the fields a row writes', async () => {
     const row = await playPlan(
-      realEngine,
+      experimentEngine,
       { ...plan('always-pvp', 2, 0, 'treatment'), maxSteps: 20 },
       EXPERIMENT_POLICIES,
       noViolations,
@@ -153,7 +153,8 @@ describe('arms differ only in the policy assignment', () => {
     expect(Math.min(...smoke.map((p) => p.seed))).toBe(SMOKE_BASE);
     // The cell's class rotation survives the move: each block still seats its scheduled class.
     for (const p of smoke) {
-      const seatClass = seatSetup(realEngine.classIds, p.cell.seats, p.seed)[p.focalSeat]!.classId;
+      const seatClass = seatSetup(experimentEngine.classIds, p.cell.seats, p.seed)[p.focalSeat]!
+        .classId;
       expect(seatClass).toBe(p.focalClass);
     }
     expect(() => planGame(manifest, cellOf('sell-all', 2), 0, 'control', SMOKE_BASE + 1)).toThrow(
@@ -165,14 +166,14 @@ describe('arms differ only in the policy assignment', () => {
     'a real block: both arms share seed, classes and background, and differ at the focal seat',
     async () => {
       const control = await playPlan(
-        realEngine,
+        experimentEngine,
         plan('always-pvp', 2, 0, 'control'),
         EXPERIMENT_POLICIES,
         checkInvariants,
         provenance,
       );
       const treatment = await playPlan(
-        realEngine,
+        experimentEngine,
         plan('always-pvp', 2, 0, 'treatment'),
         EXPERIMENT_POLICIES,
         checkInvariants,
@@ -232,7 +233,7 @@ describe('all seven policy selectors are reachable', () => {
     async () => {
       for (const id of EXPLOIT_POLICY_IDS) {
         const row = await playPlan(
-          realEngine,
+          experimentEngine,
           plan(id, 2, 0, 'treatment'),
           EXPERIMENT_POLICIES,
           checkInvariants,
@@ -276,7 +277,7 @@ describe('policies never receive the seed or private state', () => {
       ]),
     );
     await playPlan(
-      realEngine,
+      experimentEngine,
       { ...plan('always-pvp', 3, 0, 'treatment'), maxSteps: 5 },
       spy,
       noViolations,
@@ -303,7 +304,7 @@ describe('policies never receive the seed or private state', () => {
         }),
       };
       const row = await playPlan(
-        realEngine,
+        experimentEngine,
         { ...plan('always-pvp', 2, 0, 'treatment'), maxSteps: 150 },
         registry,
         noViolations,
@@ -323,7 +324,7 @@ describe('one sanitized row per game, aborts included', () => {
     'a step-limited game is an aborted row with its reason and no replay',
     async () => {
       const row = await playPlan(
-        realEngine,
+        experimentEngine,
         { ...plan('sell-all', 2, 0, 'treatment'), maxSteps: 30 },
         EXPERIMENT_POLICIES,
         noViolations,
@@ -352,7 +353,7 @@ describe('one sanitized row per game, aborts included', () => {
         }),
       };
       const row = await playPlan(
-        realEngine,
+        experimentEngine,
         plan('sell-all', 2, 0, 'treatment'),
         registry,
         noViolations,
@@ -373,7 +374,7 @@ describe('one sanitized row per game, aborts included', () => {
       },
     };
     const row = await playPlan(
-      realEngine,
+      experimentEngine,
       plan('sell-all', 2, 0, 'treatment'),
       registry,
       noViolations,
@@ -388,7 +389,7 @@ describe('one sanitized row per game, aborts included', () => {
     async () => {
       const violating: InvariantCheck = () => [{ code: 'x', message: 'bad' } as never];
       const row = await playPlan(
-        realEngine,
+        experimentEngine,
         { ...plan('always-pvp', 2, 0, 'control'), maxSteps: 40 },
         EXPERIMENT_POLICIES,
         violating,
@@ -404,7 +405,7 @@ describe('one sanitized row per game, aborts included', () => {
     'a row holds counts and identifiers only',
     async () => {
       const row = await playPlan(
-        realEngine,
+        experimentEngine,
         { ...plan('never-negotiate', 2, 0, 'control'), maxSteps: 200 },
         EXPERIMENT_POLICIES,
         noViolations,
@@ -443,7 +444,7 @@ describe('the exploit moments are counted the same way in both arms', () => {
       for (const arm of ['control', 'treatment'] as const) {
         rows.push(
           await playPlan(
-            realEngine,
+            experimentEngine,
             plan('never-negotiate', 2, 0, arm),
             EXPERIMENT_POLICIES,
             checkInvariants,
@@ -471,7 +472,7 @@ describe('the experiment CLI', () => {
     const err: string[] = [];
     const code = await runExperimentCli(
       args,
-      realEngine,
+      experimentEngine,
       check,
       { log: (line) => out.push(line), error: (line) => err.push(line) },
       () => provenance,

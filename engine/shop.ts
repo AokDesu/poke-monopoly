@@ -1,3 +1,4 @@
+import { classBonus } from './classes.ts';
 import { int } from './rng.ts';
 import { publicRevision } from './visibility.ts';
 import type { Action, Content, EngineEvent, GameState } from './contract/schema.ts';
@@ -16,6 +17,8 @@ export function openShop(next: GameState): EngineEvent[] {
   const [picked] = pool.splice(first.value, 1);
   const second = int(first.rng, pool.length, 'shop:item');
   next.rng = second.rng;
+  const player = next.players.find((entry) => entry.seatIndex === next.activeSeatIndex)!;
+  const discount = classBonus(next.content, player.classId, { kind: 'utility_shop_discount' });
   const balls = next.content.items.flatMap((item) =>
     item.kind === 'ball'
       ? [
@@ -37,11 +40,21 @@ export function openShop(next: GameState): EngineEvent[] {
         id: `offer-${item.id}`,
         itemId: item.id,
         kind: 'utility' as const,
-        price: item.price,
+        price: discount ? Math.max(1, item.price - discount) : item.price,
       })),
     ],
   };
   return [...first.events, ...second.events];
+}
+
+/**
+ * The Shop as anyone but its buyer sees it. The price paid is public, so showing which utility items
+ * were offered would let it name the item bought (§4.1, §4.6).
+ */
+export function publicShopPhase(phase: GameState['phase']): GameState['phase'] {
+  return phase.kind === 'shop'
+    ? { ...phase, offers: phase.offers.filter((offer) => offer.kind === 'ball') }
+    : phase;
 }
 
 /** One validated purchase or skip closes the Shop; there is no refresh (§4.6). */
