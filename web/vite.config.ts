@@ -11,6 +11,7 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:8787' },
+    // Spec §9 compares Origin with Host, including the port. The string shorthand rewrites Host.
+    proxy: { '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false } },
   },
 }));
