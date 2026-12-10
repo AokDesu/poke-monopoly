@@ -13,7 +13,7 @@ This is a queue of **candidates**. It tells the owner which candidates are worth
 | Question | Answer |
 | --- | --- |
 | Is any rule bug reproduced? | No failing seed or invariant in this refresh. D1, D2 and D3 are on main (ET-01). |
-| What blocks the release now? | G1 still lacks a combined verdict and gate-quality latency (ET-07, S1). The required Deal screen and browser routing remain stacked upstream (ET-01, S2 for content completeness). The [clean-install browser rehearsal](freeze-check.md) was completed on 10 December 2026. |
+| What blocks the release now? | G1 still lacks a combined verdict and gate-quality latency (ET-07, S1). The Deal Card screen and browser routing are on main (ET-01); a live provider answer in the browser is an evidence gap, not a missing route. The [clean-install browser rehearsal](freeze-check.md) was completed on 10 December 2026, with live Jev still unverified for steps 3 and 7. |
 | Does the old timeout report prove a rule defect? | The historical failures were test reliability candidates. Named budgets and the `PlayersArea` setup fix are on main. See ET-05 and ET-09 for the current measurements. |
 | Is there a candidate for a fix ticket (A64-2a/b)? | No reproduced rule bug qualifies. New findings can come from playtest [#63](https://github.com/AokDesu/poke-monopoly/issues/63) or the A61-6 runs. The post-D3 300-game report is already owned (ET-06). |
 
@@ -56,7 +56,7 @@ Open candidates are ordered by severity. Resolved rows stay as the record.
 | ID | Candidate | Class | Severity | Status | Owner |
 | --- | --- | --- | --- | --- | --- |
 | [ET-07](#et-07-gate-g1-evidence-is-incomplete) | Gate G1 verdict and gate-quality latency | Evidence hole | S1 (gate) | not attempted; verdict missing | Mrmo0p and AokDesu |
-| [ET-01](#et-01-deal-cards) | Deal screen and browser routing after D3 | Upstream-owned | S2 | owned upstream; D1–D3 on main, [#283](https://github.com/AokDesu/poke-monopoly/pull/283) open | AokDesu (issue); punkharb (handoff) |
+| [ET-01](#et-01-deal-cards) | Deal Card and browser routing | Resolved implementation; evidence gap | Not a reproduced blocker | D1–D3 and [#283](https://github.com/AokDesu/poke-monopoly/pull/283) on main; no live browser-to-Jev Deal answer in this record | AokDesu (issue); punkharb (handoff) |
 | [ET-06](#et-06-the-300-game-evidence) | Published 300-game record predates D2 and D3 | Evidence hole | S3 | not reproduced; current recheck clean, updated record pending | punkharb |
 | [ET-02](#et-02-promise-settlement) | Promise settlement and `promise-closes-on-own-turn` | Upstream-owned | S1 when open | **resolved** in [#198](https://github.com/AokDesu/poke-monopoly/pull/198) | Mrmo0p |
 | [ET-03](#et-03-event-deck) | Event squares | Upstream-owned | S2 when open | **resolved** in [#188](https://github.com/AokDesu/poke-monopoly/pull/188) | punkharb |
@@ -73,12 +73,8 @@ Open candidates are ordered by severity. Resolved rows stay as the record.
 - **Build and test** D1 landed as `9240c4c` and D2 as `44415b4`. D3 first merged to the D2 branch, then reached main on 2026-11-25 as `d942ce9`. On `44b02db`, `ai/orchestrator.ts` routes `deal_response` to the Choice in `ai/questions/deal.ts`. The `until S10` placeholder is gone. [D1](https://github.com/AokDesu/poke-monopoly/pull/262), [D2](https://github.com/AokDesu/poke-monopoly/pull/269), [D3 branch merge](https://github.com/AokDesu/poke-monopoly/pull/271), [D3 main merge](https://github.com/AokDesu/poke-monopoly/pull/286)
 - **Expected** A Deal commits atomically on human confirmation. The engine rechecks terms and budget. When no accept is listed, §5.3 makes the AI refuse in code without a Jev request, including when the engine lists a cheaper counter. Private terms and facts reach only the allowed seats.
 - **Observed** Social at seed 1 completed 100 games with 300 proposals, 18 accepts, 49 rejects, 233 counters, 126 cancels and 125 commits. The `--require-deals` rerun exited 0 with the same six counts and `deals-atomic` active. These use the random driver. D3 itself is exercised by `ai/deal-response.test.ts` and the offline Deal fixtures. The 60 D3 response tests passed. `engine/deals.test.ts` and `engine/deal-facts.test.ts` cover atomic commit, budget, privacy and pending-state replay. The private debuff valuation regression is in the merged change and the current suite. [Deal value and feed privacy](https://github.com/AokDesu/poke-monopoly/pull/288)
-- **Reproduction** Owned upstream. The browser on main still has no Deal Card component or `deal_response` bridge. The open change at `a1775ec` adds the screen and final confirmation, and its `web/src/game/store.ts` diff routes the pending rival decision as `deal_response` and applies the answer without diagnostic metadata. The latest review approved that revision. [Deal screen](https://github.com/AokDesu/poke-monopoly/pull/283)
-- **Severity** S2 for content completeness (was S1). Deals remain required under §10. The engine and server parts are on main, and the owner's accepted §11 step 6 uses promise memory.
-- **Owner** AokDesu is named in the open issue, whose dependency paragraph still describes the old placeholder. AokDesu handed the implementation branch to punkharb. Mrmo0p delivered the engine and server work. [#138](https://github.com/AokDesu/poke-monopoly/issues/138), [handoff](https://github.com/AokDesu/poke-monopoly/pull/283#issuecomment-7166254271)
-- **Touched files still open** Deal Card UI, the browser store and its tests, with engine reason codes in the existing change. The screen's acceptance still includes final confirmation, reload and payment visibility.
-- **Depends on** The screen is approved and stacked on the one-screen layout, which is stacked on the readable-pace change. The base needs retargeting and a fresh main check as that stack lands. [Deal screen](https://github.com/AokDesu/poke-monopoly/pull/283), [one-screen layout](https://github.com/AokDesu/poke-monopoly/pull/281), [readable pace](https://github.com/AokDesu/poke-monopoly/pull/259)
-- **Bounded fix** The issue estimates 3 h for the screen. The remaining acceptance check belongs to the existing branch after the stack lands.
+- **Landed** [#283](https://github.com/AokDesu/poke-monopoly/pull/283) merged on 2026-12-02. The Deal Card and final human confirmation are on main. The current browser store routes a pending rival Deal choice as `deal_response`. `web/src/board/DealCard.test.tsx` exercises the request, applying the answer, and fallback on a simulated service failure.
+- **Remaining evidence** The automated browser-side tests use a stand-in server, and the keyless §11 recheck did not walk the Deal Card flow against live Jev. No missing route or routing regression was reproduced. The owner's accepted §11 step 6 uses promise memory, not a live Deal answer.
 
 ### ET-02: Promise settlement
 
@@ -195,10 +191,11 @@ See the [current main rehearsal](freeze-check.md) for the clean-install recheck.
 | §11 step | State on main | Queue rows |
 | --- | --- | --- |
 | 2 Prepared scenario, two options | “Two Balls to choose from” passed in the rehearsal. Current scene tests build and replay it. | ET-04 (resolved) |
+| 3 What Jev chose | The current rehearsal used an offline stand-in. The decision and panel with a real Jev answer still need the live rehearsal. | none |
 | 4 PvP challenge, accept or decline | Passed in the rehearsal, including the Rival class's forced challenge. | none |
 | 5 Win, coins or evolution | Passed in the rehearsal (Eevee became Vaporeon). | none |
-| 6 Memory from a kept or broken promise | Owner accepted memory-only with no fifth scene. Rehearsal showed the broken promise, trust −2 and memory entries. D3 is on main and the Deal screen is upstream. | ET-02 (resolved), ET-01 (content completeness) |
-| 7 Kill switch and backup bot | Passed in the rehearsal. Main has the additional kill-switch and failure-handling regressions. | none |
+| 6 Memory from a kept or broken promise | Owner accepted memory-only with no fifth scene. Rehearsal showed the broken promise, trust −2 and memory entries. The Deal Card is on main and is separate from this step. | ET-02 (resolved) |
+| 7 Kill switch and backup bot | The current keyless rehearsal verified a same-save restart and the backup badge. A transition from live Jev to backup still needs the live rehearsal. | none |
 | 8 Policy-only against Jev | Owner accepted committed results tables plus `sim`, `eval:jev --offline` and `usage`. The live evidence is separate from this offline recheck. | ET-06, ET-07 |
 
 ## Add to this queue
@@ -233,7 +230,7 @@ npm run eval:jev -- --offline
 
 ## Follow-ups outside this ticket
 
-- Land the existing Deal screen stack and check the Deal Card flow on its final base (ET-01). [Deal screen](https://github.com/AokDesu/poke-monopoly/pull/283)
+- Deal Card implementation landed in [#283](https://github.com/AokDesu/poke-monopoly/pull/283). ET-01 separately records the lack of a live browser-to-Jev Deal answer; it is not an outstanding merge.
 - Publish the pending 300-game report refresh (ET-06). [#58](https://github.com/AokDesu/poke-monopoly/issues/58)
 - Fix the stale sentence about settlement in `docs/sim.md:61` (ET-02).
 - Record the G1 verdict with its evidence (ET-07). [G1](https://github.com/AokDesu/poke-monopoly/issues/54)
