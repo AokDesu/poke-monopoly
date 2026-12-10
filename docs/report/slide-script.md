@@ -60,11 +60,11 @@ The offline evaluation used one hundred and thirty-six recordings from Jev versi
 
 ## S08 — Chat, privacy and written speech
 
-**Visual:** Bilingual intent and detector results; speech-screen tests shown as a separate check.
+**Visual:** Bilingual intent and detector results; speech-screen tests shown as a separate check; the known Shop inference beside them.
 
-Our recorded chat set contains forty intent messages and sixteen adversarial items in each language. Jev got thirty-nine English intents and thirty-eight Thai intents right. The detector caught all sixteen adversarial items in each language and flagged no ordinary messages. Separately, a request-construction test found no leaks in two hundred and twenty-four requests across two seats. The speech screen rejected fifty-one unsafe test strings, but that set does not establish live Haiku provenance. Reviews found indirect leaks even after sentinel tests existed, including a private effect changing visible odds. We fixed the known cases and say what the checks covered, not that a leak is impossible.
+Our recorded chat set contains forty intent messages and sixteen adversarial items in each language. Jev got thirty-nine English intents and thirty-eight Thai intents right. The detector caught all sixteen adversarial items in each language and flagged no ordinary messages. Separately, a request-construction test found no leaks in two hundred and twenty-four constructed chat requests across two seats; that zero covers those requests. The speech screen rejected fifty-one unsafe test strings, but we have no recorded Haiku replies, so we have not shown that generated speech is leak-free. Reviews found indirect leaks even after sentinel tests existed, including a private effect changing visible odds, and we fixed those. One inference remains. In the Shop, a buyer without Team Rocket's discount who pays two coins and whose utility item count goes up has visibly bought a Potion.
 
-**Evidence:** [Chat results](../../eval/jev/chat/README.md), [privacy fixes](stream-b-draft.md#a2-hidden-information-leaks--0).
+**Evidence:** [Chat results](../../eval/jev/chat/README.md), [privacy fixes](stream-b-draft.md#a2-hidden-information-leaks--0), [the Shop change and what it leaves visible](final-report.md#a2-hidden-information-tested-cases-and-one-known-inference).
 
 ## S09 — Policy-only engine and Critic results
 

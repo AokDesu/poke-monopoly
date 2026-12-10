@@ -6,7 +6,7 @@ Runbook and key handling for the server, and for the `npm run usage` summary thi
 
 Start with the [assembled report](final-report.md), [all-host spend reconciliation](spend-summary.md) or [12-slide speaker script](slide-script.md). The [course deliverable format](../PLAN.md#course-deliverable-format) applies to the shared team submission.
 
-The outline below is a historical evidence index. [Final report, stream B](stream-b-draft.md) holds that stream's sections and evidence tables. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report.
+The outline below is a historical evidence index. [Final report, stream B](stream-b-draft.md) holds that stream's sections and evidence tables. Use the assembled report for current conclusions and its explicit limitations. In particular, the all-host spend snapshot is now reconciled; the frozen-build §11 walk and the formal participant cohort are not supplied by this report. The index's hidden-information rows also predate the known Shop inference, which [A2 of the report](final-report.md#a2-hidden-information-tested-cases-and-one-known-inference) names.
 
 ## How to read this outline
 
