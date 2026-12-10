@@ -13,7 +13,7 @@ This is a queue of **candidates**. It tells the owner which candidates are worth
 | Question | Answer |
 | --- | --- |
 | Is any rule bug reproduced? | No failing seed or invariant in this refresh. D1, D2 and D3 are on main (ET-01). |
-| What blocks the release now? | G1 still lacks a combined verdict and gate-quality latency (ET-07, S1). The required Deal screen and browser routing remain stacked upstream (ET-01, S2 for content completeness). The clean-install browser rehearsal still waits on the layout stack. |
+| What blocks the release now? | G1 still lacks a combined verdict and gate-quality latency (ET-07, S1). The required Deal screen and browser routing remain stacked upstream (ET-01, S2 for content completeness). The [clean-install browser rehearsal](freeze-check.md) was completed on 10 December 2026. |
 | Does the old timeout report prove a rule defect? | The historical failures were test reliability candidates. Named budgets and the `PlayersArea` setup fix are on main. See ET-05 and ET-09 for the current measurements. |
 | Is there a candidate for a fix ticket (A64-2a/b)? | No reproduced rule bug qualifies. New findings can come from playtest [#63](https://github.com/AokDesu/poke-monopoly/issues/63) or the A61-6 runs. The post-D3 300-game report is already owned (ET-06). |
 
@@ -236,4 +236,5 @@ npm run eval:jev -- --offline
 - Land the existing Deal screen stack and check the Deal Card flow on its final base (ET-01). [Deal screen](https://github.com/AokDesu/poke-monopoly/pull/283)
 - Publish the pending 300-game report refresh (ET-06). [#58](https://github.com/AokDesu/poke-monopoly/issues/58)
 - Fix the stale sentence about settlement in `docs/sim.md:61` (ET-02).
-- Record the G1 verdict with its evidence (ET-07), and run the clean-install browser rehearsal once the layout stack lands. [G1](https://github.com/AokDesu/poke-monopoly/issues/54), [rehearsal follow-up](https://github.com/AokDesu/poke-monopoly/issues/64#issuecomment-7138143537)
+- Record the G1 verdict with its evidence (ET-07). [G1](https://github.com/AokDesu/poke-monopoly/issues/54)
+- The [clean-install browser rehearsal](freeze-check.md) was completed on 10 December 2026. [Earlier rehearsal follow-up](https://github.com/AokDesu/poke-monopoly/issues/64#issuecomment-7138143537)

@@ -2,7 +2,7 @@
 
 Spec: §7 (development harness, agent boundaries), §9 (Money, Kill switch, Safety), §10 C6 ("Runbook and key-handling note"), §11 (the demo). Issue [#65](https://github.com/AokDesu/poke-monopoly/issues/65).
 
-This is the short version for the person running the game. It points at the spec and the code for every limit and never restates a cap: if a number here and §9 ever differ, §9 wins. The longer how-to for setting up `.env` is [team-setup.md §5.3](team-setup.md); the demo walk is in the [README](../README.md#demo-mode) and `docs/pr-evidence/64-demo-rehearsal/`.
+This is the short version for the person running the game. It points at the spec and the code for every limit and never restates a cap: if a number here and §9 ever differ, §9 wins. The longer how-to for setting up `.env` is [team-setup.md §5.3](team-setup.md); see the [README](../README.md#demo-mode) for setup, the [10 December 2026 demo rehearsal](release/freeze-check.md) for the clean-install walk, and the [earlier rehearsal](pr-evidence/64-demo-rehearsal/README.md) for the offline Jev stand-in.
 
 ## 1. The two keys
 
