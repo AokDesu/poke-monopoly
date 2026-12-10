@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { getRequestListener } from '@hono/node-server';
 import { createServer as createViteServer } from 'vite';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import fixture from '../engine/fixtures/shop-low-coins.json';
 import { fixtureSchema } from '../engine/index.ts';
 import { createApp } from './app.ts';
@@ -18,7 +18,13 @@ async function listen(server: Server) {
 }
 
 // Spec §9: the dev hop must keep the page's Host and Origin paired for the AI POSTs.
-test('the Vite proxy admits same-origin AI POSTs and still refuses a foreign origin', async () => {
+test('the Vite proxy admits same-origin AI POSTs and still refuses a foreign origin', async ({
+  onTestFinished,
+}) => {
+  // Spec §9 kill switch plus no key: the default decider can never reach the paid provider, whatever the shell exports.
+  vi.stubEnv('JEV_ENABLED', 'false');
+  vi.stubEnv('TYPESAFE_API_KEY', '');
+  onTestFinished(() => void vi.unstubAllEnvs());
   const { state, observation, legalActions } = fixtureSchema.parse(fixture);
   const seatIndex = state.activeSeatIndex;
   const body = JSON.stringify({
