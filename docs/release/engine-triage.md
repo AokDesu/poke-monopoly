@@ -190,7 +190,7 @@ Resolved on main.
 
 ## §11 demo path against the queue
 
-The browser rehearsal on 2026-11-21 walked steps 1 to 8. A fresh clean-install browser rehearsal still waits on the layout stack. [Recorded rehearsal](../pr-evidence/64-demo-rehearsal/README.md), [epic closeout](https://github.com/AokDesu/poke-monopoly/issues/64#issuecomment-7138143537)
+See the [current main rehearsal](freeze-check.md) for the clean-install recheck. The table below records the findings from the [2026-11-21 rehearsal](../pr-evidence/64-demo-rehearsal/README.md) and the [epic closeout](https://github.com/AokDesu/poke-monopoly/issues/64#issuecomment-7138143537).
 
 | §11 step | State on main | Queue rows |
 | --- | --- | --- |
