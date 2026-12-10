@@ -217,7 +217,7 @@ Two of three participants said they hesitated over keep or sell. A self-report d
 | L10 | The four-personality readout reports small-sample differences, not a causal personality effect size. No matched chat persuasion or general memory treatment was run. |
 | L11 | G2 stands in for the Jev-in-the-loop game set. It has no three- or four-seat tables, no non-Greedy rivals and no live Sell question. Backup policy made most decisions. |
 
-Generated speech (Haiku) was implemented and ran live in one crew game only, on one reporting checkout (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)); every other game used line-bank text. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku. The Shop inference in [A2](#a2-hidden-information-tested-cases-and-one-known-inference) is also a known limit on the hidden-information criterion.
+Generated speech (Haiku) was implemented and ran live in one crew game only, on one reporting checkout (8 requests, THB 0.0237, [P5 crew results](../playtest/p5/results.md#live-usage-and-g1)). The recorded sources document live Haiku in that one game only; the [P5 results](../playtest/p5/results.md#live-usage-and-g1) show line-bank text for one Social reply in it, and no other game's speech source is cited. The speech part of the leak gate was not demonstrated, and no speech leak or quality claim is made for live Haiku. The Shop inference in [A2](#a2-hidden-information-tested-cases-and-one-known-inference) is also a known limit on the hidden-information criterion.
 
 Sources: [engine triage](../release/engine-triage.md), [C5 policy](../experiments/c5-policy-results.md), [calibration](../../eval/jev/calibration-report.md), [G2](../experiments/g2-hard-vs-normal.md), [P5](../playtest/p5/results.md), [spend](spend-summary.md) and [project plan](../PLAN.md).
 
@@ -231,7 +231,8 @@ Each headline figure above comes from the file, field, command and build below. 
 | Calibration buckets, Wilson intervals | [`eval/jev/calibration-report.md`](../../eval/jev/calibration-report.md), confidence table | `npm run eval:calibration` | same snapshot |
 | 224 constructed chat requests, 0 leaks | [`eval/jev/chat/README.md`](../../eval/jev/chat/README.md), "Leak check" and "Leaks" lines | chat evaluation in that file | no build commit recorded in that file |
 | 51 unsafe speech strings | `unsafe` array of `ai/speech/fixtures/recorded-replies.json` | the speech tests in `ai/speech/` | committed file; not live Haiku output |
-| 3,996/3,996 tests, 300/300 games per set | [`docs/c4-300-game-rerun-2-report.md`](../c4-300-game-rerun-2-report.md#scope-and-reproducibility) | `npm run sim` | `44b02db` |
+| 3,996/3,996 tests in 183 files | [`docs/c4-300-game-rerun-2-report.md`](../c4-300-game-rerun-2-report.md#scope-and-reproducibility), command table | `npm test -- --maxWorkers=2` | `44b02db` |
+| 300/300 games per set | same file, simulation results | `npm run sim` | `44b02db` |
 | C5 deltas, 1,008 rows, 504 pairs | [`docs/experiments/c5-policy-results.md`](../experiments/c5-policy-results.md#run-record), paired win-credit table | `npm run experiment` | `5b96619` (policy base `1456099`) |
 | G2 +0.003 [−0.049, +0.056], 792 games, 267/550 ms and 521/1,079 ms turns | [`docs/experiments/g2-hard-vs-normal.md`](../experiments/g2-hard-vs-normal.md#results), results tables | `npm run experiment:g2` | no build commit recorded in that file |
 | P5 crew turn p95 1,068 ms (19 turns), 8 Haiku requests | [`docs/playtest/p5/results.md`](../playtest/p5/results.md#live-usage-and-g1), usage and timing section | `npm run usage` on the crew host | `d535210` |
