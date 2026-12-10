@@ -95,7 +95,7 @@ text(s, 0.6, 2.5, 6.0, 1.7, ["Can an AI rival make interesting choices without b
      "The engine decides what can happen. The model only ranks legal options."], size=19, color=INK)
 text(s, 0.6, 4.55, 6.0, 0.8, "24-space board · 2 to 4 seats · local, same-screen or all-AI watch mode", size=15, color=INK2)
 bigstat(s, 0.6, 5.3, 2.9, "91.7%", "Offline Jev score, 154 of 168 rows", color=RED, nsize=34, h=1.45)
-bigstat(s, 3.7, 5.3, 2.9, "THB 54.32", "Reported AI spend of THB 1,500 cap", color=INK, nsize=34, h=1.45)
+bigstat(s, 3.7, 5.3, 2.9, "THB 54.32", "Reporting checkouts only; cap THB 1,500", color=INK, nsize=34, h=1.45)
 img(s, "board.png", 6.9, 1.7, 5.9)
 
 # ---- S02 -------------------------------------------------------------
@@ -202,7 +202,7 @@ pill(s, 0.85, 4.05, 2.6, "Known Shop inference", fill=ORANGE, color="FFFFFF", si
 text(s, 0.85, 4.6, 5.5, 2.0, "Utility offers are hidden, but price and item count are public. Without Team Rocket's discount, a 2-coin utility item must be a Potion. No other utility price names one item.", size=15)
 box(s, 6.8, 3.85, 5.95, 2.4, fill=PANEL, line=LINE, lw=2)
 text(s, 7.05, 4.05, 5.5, 0.4, "What this does not show", size=18, font=DISPLAY, bold=True)
-text(s, 7.05, 4.6, 5.5, 2.0, ["No recorded Haiku replies, so generated speech is not shown leak-free.", "The zero covers the constructed requests only."], size=15, color=INK2)
+text(s, 7.05, 4.6, 5.5, 2.0, ["No recorded Haiku replies, and live Haiku ran in one crew game only: generated speech is not shown leak-free.", "The zero covers the constructed requests only."], size=15, color=INK2)
 
 # ---- S09 -------------------------------------------------------------
 s = base(9, "Policy-only engine and Critic results", "Keyless games: rules and policies, not Jev", part="Part C · policy-only", source="C4 rerun-2 report · C5 Critic policy results")
@@ -215,25 +215,25 @@ box(s, 0.6, 4.95, 12.15, 1.35, fill=PANEL, line=LINE, lw=2)
 text(s, 0.9, 5.15, 11.6, 1.4, ["One interval above zero: using Abilities immediately, with two seats.", "The other 20 intervals include zero, and they are wide."], size=18)
 
 # ---- S10 -------------------------------------------------------------
-s = base(10, "Kill switches, budgets and the honest demo", "Turn either AI off and the game still plays", source="Runbook · spend summary · Spec §11 · offline rehearsal of b0067b7 (#325). No freeze tag was created.")
+s = base(10, "Kill switches, budgets and the honest demo", "Either AI can be switched off: tested in the keyless rehearsal", source="Runbook · spend summary · Spec §11 · offline rehearsal of b0067b7 (#325). No freeze tag was created.")
 img(s, "badge.png", 0.45, 1.65, 5.7)
-text(s, 0.6, 5.0, 5.4, 0.3, "Spend", size=13, bold=True, color=INK2)
+text(s, 0.6, 5.0, 5.4, 0.3, "Spend, reporting checkouts only", size=13, bold=True, color=INK2)
 box(s, 0.6, 5.35, 5.4, 0.3, fill=LINE, line=None, r=0.15)
 box(s, 0.6, 5.35, 5.4 * 0.0362 + 0.12, 0.3, fill=RED, line=None, r=0.15)
-text(s, 0.6, 5.78, 5.4, 0.6, "THB 54.32 of THB 1,500 (3.62%). The G2 duel is already inside it.", size=14)
-text(s, 0.6, 6.4, 5.4, 0.5, "Latency, not averaged: G2 Normal turn p95 550 ms · P5 crew game 1,068 ms over 19 timed turns.", size=12, color=INK2)
+text(s, 0.6, 5.78, 5.4, 0.6, "THB 54.32 of THB 1,500 (3.62%) from the checkouts that reported. Not an audited total.", size=14)
+text(s, 0.6, 6.4, 5.4, 0.5, "Latency, not averaged: G2 Normal p95 550 ms · P5 crew game 1,068 ms (19 turns).", size=12, color=INK2)
 steps = ["Set up 1 to 3 AIs with class and personality", "Load a prepared scene, two legal options", "AI chooses; What Jev chose panel, engine decides", "PvP challenge: accept, decline or forced", "Win, choose coins or evolution, new stats", "Memory from a kept or broken promise", "Flip the kill switch; backup badge shows", "Graphs: policy-only vs Jev, n, latency, spend"]
 need_live = {2, 6}
 text(s, 6.6, 1.95, 6, 0.4, "Spec §11 walk · 8 steps", size=18, font=DISPLAY, bold=True)
 for i, t in enumerate(steps):
     col, r_ = divmod(i, 4)
-    x, y = 6.6 + col * 3.15, 2.55 + r_ * 1.0
+    x, y = 6.6 + col * 3.15, 2.45 + r_ * 0.95
     live = i in need_live
-    box(s, x, y, 3.0, 0.9, fill=PANEL, line=(ORANGE if live else LINE), lw=(3 if live else 2), r=0.14)
-    pill(s, x + 0.12, y + 0.2, 0.5, str(i + 1), fill=INK, color="FFFFFF", h=0.5, size=14)
-    text(s, x + 0.72, y, 2.2, 0.9, t, size=12, anchor="m")
-pill(s, 6.6, 6.55, 2.6, "Offline rehearsal passed", fill=GRASS, size=12, h=0.4)
-pill(s, 9.35, 6.55, 3.4, "Steps 3 and 7 need live Jev", fill=ORANGE, color="FFFFFF", size=12, h=0.4)
+    box(s, x, y, 3.0, 0.84, fill=PANEL, line=(ORANGE if live else LINE), lw=(3 if live else 2), r=0.14)
+    pill(s, x + 0.12, y + 0.17, 0.5, str(i + 1), fill=INK, color="FFFFFF", h=0.5, size=14)
+    text(s, x + 0.72, y, 2.2, 0.84, t, size=12, anchor="m")
+box(s, 6.6, 6.4, 6.15, 0.55, fill=PANEL, line=ORANGE, lw=2, r=0.12)
+text(s, 6.75, 6.4, 5.9, 0.55, "Offline keyless rehearsal only. Not verified: 1 human with 1, 2 and 3 AI seats under the kill switch. Steps 3 and 7 need live Jev.", size=11, anchor="m")
 
 # ---- S11 -------------------------------------------------------------
 s = base(11, "Human evidence, timeline and limitations", "What the people evidence does and does not show", source="PLAN.md · offline rehearsal (#325) · P5 results · limitations")
